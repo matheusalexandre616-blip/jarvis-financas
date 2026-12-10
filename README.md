@@ -1,21 +1,30 @@
 # Jarvis · Finanças pessoais
 
-Primeira versão do app de finanças pessoais Jarvis: site estático e responsivo (HTML, CSS e JavaScript puro, sem build).
+App de finanças pessoais responsivo, visual **Dark Fintech Premium** (com tema claro opcional). Site estático em HTML, CSS e JavaScript puro, sem build.
 
-## Telas
-Tudo é organizado mês a mês (seletor de mês no topo). Tema claro e escuro.
-- **Início:** resumo do mês em uma frase, conversa com o Jarvis (lançar gastos e tirar dúvidas com suas palavras), alertas, gráficos e resumo por conta/banco.
-- **Receitas:** valor previsto x recebido, conta/banco; "Repetir todo mês" cria uma receita fixa.
-- **Gastos fixos:** compromissos que se repetem todo mês (aluguel, internet, plano de saúde...), com vencimento, controle de pago/a pagar e comprometimento da renda. Encerrar um fixo mantém o histórico dos meses anteriores. Inclui contas atrasadas com juros/multa.
-- **Cartão e parcelas:** compras parceladas que aparecem sozinhas nos meses seguintes.
-- **Gastos variáveis:** lançamentos do dia a dia por categoria e forma de pagamento, orçamento por categoria.
-- **Relatórios:** resumo do ano, tabela e gráfico mês a mês, gastos por categoria, fixos x variáveis, regra 50-30-20 e exportação em CSV.
-- **Investimentos:** sugestão de divisão da sobra, opções de investimento e simulador de aportes.
+## Seções
+- **Visão geral:** saldo disponível, receitas, despesas e saldo projetado (marcado como estimativa), comparação com o mês anterior, indicadores, fluxo de caixa, despesas por categoria (clique para ver os lançamentos), evolução do saldo, próximas contas e vencidas, faturas, metas, orçamento, últimas movimentações e o painel do Jarvis.
+- **Lançamentos:** tabela com busca, filtros (tipo, categoria, conta, status) e paginação.
+- **Receitas** e **Despesas:** previsto x recebido, fixos, variáveis e parcelas.
+- **Contas bancárias:** saldo por conta (saldo inicial + recebido − despesas pagas) e resumo por conta/banco.
+- **Cartões de crédito:** fatura do mês, uso do limite, marcar fatura como paga.
+- **Parcelamentos** e **Dívidas** (contas atrasadas com juros).
+- **Planejamento mensal:** orçamento por categoria, próximas contas, vencidas e faturas.
+- **Metas financeiras:** metas com aportes, simulador e opções de investimento.
+- **Relatórios:** ano mês a mês, categorias, fixos x variáveis x parcelas, comparação entre meses e exportação CSV.
+- **Assistente Jarvis IA:** regras locais que leem só os seus lançamentos ("gastei 45 no mercado", "quanto sobrou?", "compare com o mês passado").
+- **Configurações:** nome, tema, modo discreto, backup e importação.
 
-Os lançamentos ficam salvos no navegador (localStorage). Use "Exportar backup" / "Importar backup" para levar os dados para outro aparelho. Dados reais nunca vão para este repositório. As taxas do simulador são ilustrativas.
+Regra de cálculo: saldo do mês = recebido − (fixos + variáveis + parcelas). Nada é inventado: sem lançamentos, o app mostra estados vazios. Estimativas e simulações são sempre sinalizadas.
+
+## Dados
+Ficam só no navegador (localStorage, chave `jarvis-financas-v2`). Ao atualizar para a versão 4 uma cópia dos dados antigos é guardada automaticamente. Use Configurações > Exportar/Importar backup. **Dados reais nunca vão para este repositório.**
+
+## Código
+`public/js/`: `util.js` (formatos, ícones), `store.js` (armazenamento e backup), `calc.js` (cálculos), `charts.js` (gráficos SVG), `ui.js` (estrutura e navegação), `views/*.js` (telas), `app.js` (eventos).
 
 ## Rodar localmente
 Abra `public/index.html` no navegador, ou rode `npx serve public`.
 
 ## Deploy
-Publicado no Render como site estático: diretório de publicação `public`, sem comando de build.
+Render, site estático: diretório de publicação `public`, sem comando de build.

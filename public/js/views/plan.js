@@ -1,0 +1,127 @@
+/* Jarvis Finanças · Planejamento mensal, Metas e Relatórios */
+'use strict';
+(function (J) {
+  J.views = J.views || {};
+
+  J.listaContas = (l, vazio) => (l.length ? `<ul class="bills">${l.map((d) => { const n = J.diasAte(d.data); return `<li>${J.btnPago(d)}<div><b>${J.esc(d.desc)}</b><small>${J.dia(d.data)} · ${J.esc(d.pag || '')}</small></div><span class="when ${n < 0 ? 'late' : n <= 3 ? 'soon' : ''}">${n < 0 ? `${-n}d atrasada` : n === 0 ? 'hoje' : `em ${n}d`}</span><b class="num">${J.fmt(d.valor)}</b></li>`; }).join('')}</ul>` : `<p class="muted pad-s">${vazio}</p>`);
+
+  /* ---- Planejamento mensal ---- */
+  J.views.planejamento = () => {
+    const m = J.ui.mes, k = J.doMes(m), cats = {};
+    J.porCategoria(k.desp).forEach((r) => { cats[r.c.id] = r.total; });
+    const livre = J.r2(k.totPrev - k.totFix - k.totParc), orcT = J.orcTotal();
+    const resumo = `<div class="grid g4">
+      ${J.kpi('Renda prevista', J.fmt(k.totPrev), `${J.fmt(k.totRec)} já recebido`, 'down', 'pos')}
+      ${J.kpi('Fixos + parcelas', J.fmt(J.r2(k.totFix + k.totParc)), 'compromissos já assumidos', 'calendar', 'neg')}
+      ${J.kpi('Livre para o dia a dia', J.fmt(livre), 'renda prevista − fixos − parcelas', 'wallet', livre >= 0 ? 'pos' : 'neg')}
+      ${J.kpi('Orçamento definido', orcT ? J.fmt(orcT) : '—', orcT ? `${J.fmt(k.totDesp)} gastos até agora` : 'defina abaixo', 'target', 'gold')}
+    </div>`;
+    const linhas = J.CATS.map((c) => {
+      const g = cats[c.id] || 0, o = J.orcamento(c.id), uso = o ? g / o : 0;
+      return `<div class="orc-row"><span class="orc-n"><i class="dot" style="background:${c.cor}"></i>${c.nome}</span>
+        <label class="orc-in"><span class="sr">Orçamento de ${c.nome}</span><input name="orc_${c.id}" inputmode="decimal" placeholder="sem limite" value="${o ? String(o).replace('.', ',') : ''}"></label>
+        <div class="orc-b">${o ? J.progresso(uso, uso > 1 ? 'var(--neg)' : uso > 0.8 ? 'var(--gold)' : 'var(--pos)') : '<div class="prog"></div>'}<small class="muted"><span class="num">${J.fmt(g)}</span>${o ? ` de ${J.fmt(o)} · ${uso > 1 ? `<span class="v-out">${J.fmt(g - o)} acima</span>` : `${J.fmt(o - g)} disponíveis`}` : ' gastos'}</small></div></div>`;
+    }).join('');
+    const orc = `<form data-form="orc" class="orc">${linhas}<div class="m-act"><span class="muted sm">O orçamento vale para todos os meses.</span><button class="btn" type="submit">Salvar orçamento</button></div></form>`;
+    const faturas = J.dados.cartoes.map((c) => { const f = J.fatura(c, m); return { desc: 'Fatura ' + c.nome, data: f.venc, valor: f.total, paga: f.paga }; }).filter((f) => f.valor > 0);
+    return `${resumo}
+      <div class="grid g2 g-side">
+        ${J.secao('Orçamento por categoria', orc)}
+        <div class="stack">
+          ${J.secao('Próximas contas (15 dias)', J.listaContas(J.proximasContas(), 'Nada vence nos próximos 15 dias.'))}
+          ${J.secao('Vencidas', J.listaContas(J.contasVencidas(), 'Nenhuma conta vencida.'))}
+          ${J.secao('Faturas de cartão do mês', faturas.length ? `<div class="mini">${faturas.map((f) => `<div class="mini-row"><span>${J.svg('card', 16)} ${J.esc(f.desc)} · ${J.dia(f.data)}</span><b class="num">${J.fmt(f.valor)}</b></div>`).join('')}</div>` : '<p class="muted pad-s">Nenhuma fatura com lançamentos neste mês.</p>', '<button class="link" data-act="tab" data-tab="cartoes">Cartões</button>')}
+        </div>
+      </div>`;
+  };
+
+  /* ---- Metas financeiras + simulador ---- */
+  const PERFIS = { conservador: { nome: 'Conservador', taxa: 0.09 }, moderado: { nome: 'Moderado', taxa: 0.11 }, arrojado: { nome: 'Arrojado', taxa: 0.13 } };
+  const OPCOES = [
+    { nome: 'Reserva de emergência', tipo: 'Tesouro Selic · CDB liquidez diária', desc: 'Primeiro passo: de 6 a 12 meses do seu custo de vida em algo seguro e com resgate rápido.', risco: 'Baixo', liq: 'Diária' },
+    { nome: 'CDB, LCI e LCA', tipo: 'Renda fixa', desc: 'Títulos de bancos com garantia do FGC até R$ 250 mil por instituição. LCI e LCA são isentas de IR para pessoa física.', risco: 'Baixo', liq: 'No vencimento' },
+    { nome: 'Tesouro IPCA+', tipo: 'Tesouro Direto', desc: 'Protege da inflação no longo prazo. Bom para aposentadoria e metas distantes.', risco: 'Médio', liq: 'D+1 (com oscilação)' },
+    { nome: 'Fundos imobiliários', tipo: 'FIIs · Bolsa', desc: 'Renda mensal vinda de aluguéis de imóveis comerciais, galpões e shoppings.', risco: 'Médio', liq: 'D+2 (bolsa)' },
+    { nome: 'ETFs e ações', tipo: 'Renda variável', desc: 'Fundos de índice e empresas da bolsa. Para horizontes de 5 anos ou mais.', risco: 'Alto', liq: 'D+2 (bolsa)' },
+    { nome: 'Previdência privada', tipo: 'PGBL · VGBL', desc: 'Para aposentadoria, com vantagem fiscal e planejamento sucessório.', risco: 'Varia', liq: 'Longo prazo' }
+  ];
+  J.ui.sim = J.ui.sim || { aporte: '300', anos: '5', perfil: 'moderado' };
+  J.simulacao = () => {
+    const s = J.ui.sim, pf = PERFIS[s.perfil] || PERFIS.moderado, aporte = J.parse(s.aporte), n = (+s.anos || 1) * 12, i = Math.pow(1 + pf.taxa, 1 / 12) - 1;
+    const final = J.r2(aporte * ((Math.pow(1 + i, n) - 1) / i)), investido = J.r2(aporte * n);
+    return { pf, final, investido, ganho: J.r2(final - investido) };
+  };
+  J.simResultado = () => {
+    const r = J.simulacao();
+    return `<div class="grid g3 sim-r"><div class="box"><span class="lbl">Você investe</span><b class="num">${J.fmtReal(r.investido)}</b></div>
+      <div class="box"><span class="lbl">Rendimento simulado</span><b class="num gold">${J.fmtReal(r.ganho)}</b></div>
+      <div class="box hl"><span class="lbl">Valor no fim do prazo</span><b class="num v-in">${J.fmtReal(r.final)}</b></div></div>`;
+  };
+
+  J.views.metas = () => {
+    const D = J.dados, k = J.doMes(J.ui.mes), s = J.ui.sim;
+    const form = `<form class="form" data-form="meta" autocomplete="off">
+      ${J.campo('Nome da meta', J.inp('nome', 'required placeholder="Ex.: Reserva de emergência, viagem"'), 'full')}
+      ${J.campo('Valor alvo (R$)', J.money('alvo', null, true))}
+      ${J.campo('Já guardado (R$)', J.money('guardado'))}
+      ${J.campo('Prazo', `<input name="prazo" type="month" value="${J.addMeses(J.MES_ATUAL, 12)}">`)}
+      <div class="m-act"><button class="btn" type="submit">${J.svg('plus', 16, 2.2)} Criar meta</button></div></form>`;
+    const metas = D.metas.length ? `<div class="grid g2">${D.metas.map((g) => {
+      const fr = g.alvo ? g.guardado / g.alvo : 0, falta = J.r2(Math.max(0, g.alvo - g.guardado)), meses = g.prazo ? Math.max(1, J.mesesEntre(J.MES_ATUAL, g.prazo)) : 0;
+      return `<article class="card goal"><header class="card-h"><h2>${J.svg('target', 18)} ${J.esc(g.nome)}</h2><span class="acts"><button class="icon-btn sm" data-act="aporte" data-id="${g.id}" aria-label="Registrar valor guardado em ${J.esc(g.nome)}" title="Registrar aporte">${J.svg('plus', 16)}</button><button class="icon-btn sm" data-act="del" data-k="metas" data-id="${g.id}" aria-label="Excluir meta ${J.esc(g.nome)}">${J.svg('trash', 16)}</button></span></header>
+        <div class="mini-row"><b class="num">${J.fmt(g.guardado)}</b><span class="muted">de ${J.fmt(g.alvo)}</span></div>${J.progresso(fr, fr >= 1 ? 'var(--pos)' : 'var(--gold)')}
+        <small class="muted">${fr >= 1 ? 'Meta atingida!' : `${J.pct(fr * 100)} · faltam ${J.fmt(falta)}${meses ? ` · cerca de ${J.fmt(J.r2(falta / meses))} por mês até ${J.nomeMes(g.prazo).toLowerCase()}` : ''}`}</small></article>`;
+    }).join('')}</div>` : J.secao('Suas metas', J.vazioBox('Nenhuma meta ainda. Crie a primeira abaixo, como uma reserva de emergência.'));
+    const sim = `<form class="form" data-form="sim" autocomplete="off">
+        ${J.campo('Aporte mensal (R$)', `<input name="aporte" inputmode="decimal" value="${J.esc(s.aporte)}">`)}
+        ${J.campo('Prazo', `<select name="anos">${J.opts([['1', '1 ano'], ['3', '3 anos'], ['5', '5 anos'], ['10', '10 anos'], ['20', '20 anos']].map((o) => ({ id: o[0], nome: o[1] })), s.anos)}</select>`)}
+        ${J.campo('Perfil', `<select name="perfil">${J.opts(Object.keys(PERFIS).map((p) => ({ id: p, nome: `${PERFIS[p].nome} · ${Math.round(PERFIS[p].taxa * 100)}% a.a.` })), s.perfil)}</select>`)}
+      </form><div id="sim-r">${J.simResultado()}</div>
+      <p class="muted sm"><em class="est">simulação</em> Taxas ilustrativas e fixas, antes de impostos. Não é recomendação de investimento.</p>`;
+    const opcoes = `<div class="grid g3">${OPCOES.map((o) => `<article class="opt"><span class="cat-tag">${o.tipo}</span><h3>${o.nome}</h3><p>${o.desc}</p><div class="opt-m"><span>Risco <b>${o.risco}</b></span><span>Liquidez <b>${o.liq}</b></span></div></article>`).join('')}</div>`;
+    return `${metas}
+      <div class="grid g2">${J.secao('Criar meta', form)}${J.secao('Simulador de investimento', sim, k.saldo > 0 ? `<span class="muted sm">Sobra de ${J.mesNome(k.m).toLowerCase()}: ${J.fmt(k.saldo)}</span>` : '')}</div>
+      ${J.secao('Onde investir: opções', opcoes)}`;
+  };
+
+  /* ---- Relatórios ---- */
+  J.anoDados = (ano) => { const l = []; for (let i = 1; i <= 12; i++) l.push(J.doMes(`${ano}-${J.pad(i)}`)); return l; };
+  J.views.relatorios = () => {
+    const ano = J.ui.mes.slice(0, 4), meses = J.anoDados(ano), com = meses.filter((r) => r.temDados);
+    const T = { rec: 0, prev: 0, fix: 0, vari: 0, parc: 0, desp: 0 };
+    meses.forEach((r) => { T.rec += r.totRec; T.prev += r.totPrev; T.fix += r.totFix; T.vari += r.totVar; T.parc += r.totParc; T.desp += r.totDesp; });
+    Object.keys(T).forEach((x) => { T[x] = J.r2(T[x]); });
+    const saldo = J.r2(T.rec - T.desp), n = Math.max(1, com.length);
+    const sel = `<div class="period sm" role="group" aria-label="Ano"><button data-act="ano" data-d="-1" aria-label="Ano anterior">${J.svg('prev', 16)}</button><span>${ano}</span><button data-act="ano" data-d="1" aria-label="Próximo ano">${J.svg('next', 16)}</button></div>`;
+    if (!com.length) return `<div class="rel-h">${sel}</div>${J.secao('Relatório de ' + ano, J.vazioBox('Nenhum lançamento em ' + ano + '.'))}`;
+    const todas = [].concat(...meses.map((r) => r.desp));
+    const tabela = `<div class="tbl"><table class="t-sum t-ano"><thead><tr><th>Mês</th><th class="r">Recebido</th><th class="r">Fixos</th><th class="r">Variáveis</th><th class="r">Parcelas</th><th class="r">Despesas</th><th class="r">Saldo</th></tr></thead><tbody>${meses.map((r) => `<tr class="${r.temDados ? '' : 'dim'}${r.m === J.ui.mes ? ' cur' : ''}"><td data-l="Mês"><button class="link" data-act="mes" data-m="${r.m}">${J.mesNome(r.m)}</button></td><td data-l="Recebido" class="r num v-in">${J.fmt(r.totRec)}</td><td data-l="Fixos" class="r num">${J.fmt(r.totFix)}</td><td data-l="Variáveis" class="r num">${J.fmt(r.totVar)}</td><td data-l="Parcelas" class="r num">${J.fmt(r.totParc)}</td><td data-l="Despesas" class="r num v-out">${J.fmt(r.totDesp)}</td><td data-l="Saldo" class="r num ${r.saldo >= 0 ? 'v-in' : 'v-out'}">${J.fmt(r.saldo)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>Total</td><td class="r num v-in">${J.fmt(T.rec)}</td><td class="r num">${J.fmt(T.fix)}</td><td class="r num">${J.fmt(T.vari)}</td><td class="r num">${J.fmt(T.parc)}</td><td class="r num v-out">${J.fmt(T.desp)}</td><td class="r num ${saldo >= 0 ? 'v-in' : 'v-out'}">${J.fmt(saldo)}</td></tr></tfoot></table></div>`;
+    const comp = T.desp ? `<div class="split"><i style="width:${T.fix / T.desp * 100}%;background:#60A5FA" data-tip="Fixos: ${J.fmt(T.fix)}"></i><i style="width:${T.vari / T.desp * 100}%;background:#A78BFA" data-tip="Variáveis: ${J.fmt(T.vari)}"></i><i style="width:${T.parc / T.desp * 100}%;background:var(--gold)" data-tip="Parcelas: ${J.fmt(T.parc)}"></i></div>
+      <div class="grid g3 sim-r"><div class="box"><span class="lbl"><i class="dot" style="background:#60A5FA"></i>Fixos</span><b class="num">${J.fmt(T.fix)}</b><small class="muted">${J.pct(T.fix / T.desp * 100)} · ${J.fmt(T.fix / n)}/mês</small></div><div class="box"><span class="lbl"><i class="dot" style="background:#A78BFA"></i>Variáveis</span><b class="num">${J.fmt(T.vari)}</b><small class="muted">${J.pct(T.vari / T.desp * 100)} · ${J.fmt(T.vari / n)}/mês</small></div><div class="box"><span class="lbl"><i class="dot" style="background:var(--gold)"></i>Parcelas</span><b class="num">${J.fmt(T.parc)}</b><small class="muted">${J.pct(T.parc / T.desp * 100)} · ${J.fmt(T.parc / n)}/mês</small></div></div>` : J.vazioBox('Sem despesas no ano.');
+    const k = J.doMes(J.ui.mes), ant = J.doMes(J.addMeses(J.ui.mes, -1)), cmp = J.compararCategorias(k, ant);
+    const compMes = cmp.length ? `<div class="tbl"><table class="t-sum"><thead><tr><th>Categoria</th><th class="r">${J.curtoMes(ant.m)}</th><th class="r">${J.curtoMes(k.m)}</th><th class="r">Diferença</th></tr></thead><tbody>${cmp.map((x) => `<tr><td data-l="Categoria"><i class="dot" style="background:${x.c.cor}"></i> ${x.c.nome}</td><td data-l="${J.curtoMes(ant.m)}" class="r num">${J.fmt(x.antes)}</td><td data-l="${J.curtoMes(k.m)}" class="r num">${J.fmt(x.atual)}</td><td data-l="Diferença" class="r num ${x.dif > 0 ? 'v-out' : x.dif < 0 ? 'v-in' : ''}">${x.dif > 0 ? '+' : x.dif < 0 ? '−' : ''}${J.fmt(Math.abs(x.dif))}</td></tr>`).join('')}</tbody></table></div>` : J.vazioBox('Sem despesas nestes dois meses.');
+    return `<div class="rel-h">${sel}<button class="btn sm ghost" data-act="csv">${J.svg('download', 16)} Exportar planilha (CSV)</button></div>
+      <div class="grid g4">
+        ${J.kpi('Recebido no ano', J.fmt(T.rec), `média de ${J.fmt(T.rec / n)} por mês`, 'down', 'pos')}
+        ${J.kpi('Despesas no ano', J.fmt(T.desp), `média de ${J.fmt(T.desp / n)} por mês`, 'up', 'neg')}
+        ${J.kpi('Saldo do ano', J.fmt(saldo), T.rec ? `${J.pct(saldo / T.rec * 100)} da renda guardada` : '', 'wallet', saldo >= 0 ? 'pos' : 'neg')}
+        ${J.kpi('Meses com lançamentos', `${com.length}`, `de 12 em ${ano}`, 'calendar', '')}
+      </div>
+      <div class="grid g2">${J.secao('Receitas x despesas em ' + ano, J.barrasComparativo(meses))}${J.secao('Despesas por categoria no ano', J.donut(J.porCategoria(todas), ano))}</div>
+      <div class="grid g2">${J.secao('Fixos x variáveis x parcelas', comp)}${J.secao(`Comparação: ${J.mesNome(ant.m).toLowerCase()} x ${J.mesNome(k.m).toLowerCase()}`, compMes)}</div>
+      ${J.secao('Mês a mês', tabela)}`;
+  };
+
+  J.baixarCSV = () => {
+    const ano = J.ui.mes.slice(0, 4), rows = [['Data', 'Tipo', 'Descrição', 'Categoria', 'Conta / Banco', 'Previsto', 'Valor', 'Status']];
+    J.anoDados(ano).forEach((r) => {
+      r.rec.forEach((x) => rows.push([x.data, x.fixa ? 'Receita fixa' : 'Receita', x.desc, x.tipo, x.pag || '', x.valor, x.recebido, x.recebido >= x.valor ? 'Recebido' : 'Pendente']));
+      r.fix.forEach((x) => rows.push([x.data, 'Despesa fixa', x.desc, J.CAT[x.cat].nome, x.pag || '', x.valor, -x.valor, x.pago ? 'Pago' : 'Pendente']));
+      r.vari.forEach((x) => rows.push([x.data, 'Despesa variável', x.desc, J.CAT[x.cat].nome, x.pag || '', x.valor, -x.valor, x.pago ? 'Pago' : 'Pendente']));
+      r.parc.forEach((x) => rows.push([x.data, `Parcela ${x.i}/${x.n}`, x.desc, J.CAT[x.cat].nome, x.pag || '', x.valor, -x.valor, x.pago ? 'Pago' : 'Pendente']));
+    });
+    const csv = '﻿' + rows.map((l) => l.map((c) => (typeof c === 'number' ? String(J.r2(c)).replace('.', ',') : '"' + String(c).replace(/"/g, '""') + '"')).join(';')).join('\n');
+    J.baixar(`jarvis-${ano}.csv`, csv, 'text/csv;charset=utf-8');
+  };
+})(window.J);

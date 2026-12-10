@@ -228,5 +228,21 @@
     if (u.modal || u.sheet || u.notif) { u.modal = null; u.sheet = false; u.notif = false; J.render(); }
   });
 
+  /* Link de importação: os dados vêm no "#importar=..." da URL. O trecho depois do # não é enviado ao servidor. */
+  const importarDoLink = () => {
+    const h = location.hash || '';
+    if (h.indexOf('#importar=') !== 0) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    try {
+      let b64 = h.slice(10).replace(/-/g, '+').replace(/_/g, '/'); while (b64.length % 4) b64 += '=';
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const d = J.lerBackup(new TextDecoder('utf-8').decode(bytes));
+      const D = J.dados, tem = D.receitas.length + D.despesas.length + D.fixas.length + D.parcelas.length + D.atrasadas.length > 0;
+      if (!confirm(tem ? 'Importar os dados deste link? Os dados que estão neste navegador serão substituídos.' : 'Importar os dados deste link para o Jarvis?')) return;
+      J.dados = d; J.salvar(); u.tab = 'visao'; u.mes = J.MES_ATUAL; u.animar = true;
+      setTimeout(() => J.toast('Dados importados com sucesso.'), 300);
+    } catch (er) { setTimeout(() => J.toast('Não consegui ler os dados deste link.'), 300); }
+  };
+  importarDoLink();
   J.render();
 })(window.J);

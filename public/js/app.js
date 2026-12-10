@@ -29,7 +29,7 @@
     } else if (md.edit === 'aporte') {
       const g = J.porId(D.metas, md.id); if (!g) return '';
       titulo = 'Registrar aporte';
-      campos = `<p class="muted full">${J.esc(g.nome)} · ${J.fmt(g.guardado)} de ${J.fmt(g.alvo)}</p>` + J.campo('Valor guardado agora (R$)', J.money('valor', null, true), 'full') + '<p class="muted sm full">Para tirar dinheiro da meta, use um valor negativo.</p>';
+      campos = `<p class="muted full">${J.esc(g.nome)} · ${J.fmt(g.guardado)} de ${J.fmt(g.alvo)}</p>` + J.campo('Valor guardado agora (R$)', J.money('valor', null, true).replace('inputmode="numeric"', 'inputmode="decimal"'), 'full') + '<p class="muted sm full">Para tirar dinheiro da meta, digite um sinal de menos antes do valor.</p>';
     }
     return `<div class="scrim show" data-act="fechar"></div><div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-t"><header><h2 id="m-t">${titulo}</h2><button class="icon-btn sm" data-act="fechar" aria-label="Fechar">${J.svg('x', 18)}</button></header>
       <form class="form" data-form="edit" autocomplete="off">${campos}<div class="m-act"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button class="btn" type="submit">Salvar</button></div></form></div>`;
@@ -203,6 +203,7 @@
   /* ---- digitação e seletores ---- */
   document.addEventListener('input', (e) => {
     const el = e.target;
+    if (el.hasAttribute && el.hasAttribute('data-money')) { el.value = J.mascara(el.value); try { el.setSelectionRange(el.value.length, el.value.length); } catch (er) { /* ignora */ } }
     if (el.getAttribute('data-input') === 'q') { u.filtro.q = el.value; u.filtro.pag = 1; const t = $('#tabela-lanc'); if (t) t.innerHTML = J.tabelaLanc(); return; }
     if (el.form && el.form.getAttribute('data-form') === 'sim') { const fd = new FormData(el.form); u.sim = { aporte: fd.get('aporte'), anos: fd.get('anos'), perfil: fd.get('perfil') }; const r = $('#sim-r'); if (r) r.innerHTML = J.simResultado(); }
   });

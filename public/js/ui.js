@@ -34,7 +34,7 @@
   J.opts = (lista, sel) => lista.map((o) => { const v = typeof o === 'string' ? o : o.id, l = typeof o === 'string' ? o : o.nome; return `<option value="${J.esc(v)}"${v === sel ? ' selected' : ''}>${J.esc(l)}</option>`; }).join('');
   J.campo = (rot, html, cls) => `<label class="fld ${cls || ''}"><span>${rot}</span>${html}</label>`;
   J.inp = (nome, attrs) => `<input name="${nome}" ${attrs || ''}>`;
-  J.money = (nome, val, req) => `<input name="${nome}" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off"${val != null ? ` value="${J.esc(val)}"` : ''}${req ? ' required' : ''}>`;
+  J.money = (nome, val, req) => `<input name="${nome}" type="text" inputmode="numeric" data-money placeholder="0,00" autocomplete="off"${val != null && val !== '' ? ` value="${J.fmtNum(J.parse(val))}"` : ''}${req ? ' required' : ''}>`;
   J.selConta = (nome, sel) => `<select name="${nome}">${J.opts(J.nomesContas(), sel || J.nomesContas()[0])}</select>`;
 
   let toastT = null;

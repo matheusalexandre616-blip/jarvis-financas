@@ -40,6 +40,14 @@ window.J = window.J || {};
 
   const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   J.fmtReal = (v) => moeda.format(v || 0);
+  const numBR = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  J.fmtNum = (v) => numBR.format(v || 0);
+  /* Máscara de moeda: os dígitos entram pelos centavos (359552 vira 3.595,52) */
+  J.mascara = (txt) => {
+    const neg = /-/.test(txt), dig = String(txt).replace(/\D/g, '').replace(/^0+/, '').slice(0, 13);
+    if (!dig) return neg ? '-' : '';
+    return (neg ? '-' : '') + numBR.format(parseInt(dig, 10) / 100);
+  };
   J.fmt = (v) => (J.dados && J.dados.config && J.dados.config.ocultar ? 'R$ ••••' : moeda.format(v || 0));
   J.pct = (v) => `${(Math.round(v * 10) / 10).toLocaleString('pt-BR')}%`;
   J.esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

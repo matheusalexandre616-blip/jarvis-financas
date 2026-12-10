@@ -19,7 +19,7 @@
     const linhas = J.CATS.map((c) => {
       const g = cats[c.id] || 0, o = J.orcamento(c.id), uso = o ? g / o : 0;
       return `<div class="orc-row"><span class="orc-n"><i class="dot" style="background:${c.cor}"></i>${c.nome}</span>
-        <label class="orc-in"><span class="sr">Orçamento de ${c.nome}</span><input name="orc_${c.id}" inputmode="decimal" placeholder="sem limite" value="${o ? String(o).replace('.', ',') : ''}"></label>
+        <label class="orc-in"><span class="sr">Orçamento de ${c.nome}</span><input name="orc_${c.id}" inputmode="numeric" data-money placeholder="sem limite" value="${o ? J.fmtNum(o) : ''}"></label>
         <div class="orc-b">${o ? J.progresso(uso, uso > 1 ? 'var(--neg)' : uso > 0.8 ? 'var(--gold)' : 'var(--pos)') : '<div class="prog"></div>'}<small class="muted"><span class="num">${J.fmt(g)}</span>${o ? ` de ${J.fmt(o)} · ${uso > 1 ? `<span class="v-out">${J.fmt(g - o)} acima</span>` : `${J.fmt(o - g)} disponíveis`}` : ' gastos'}</small></div></div>`;
     }).join('');
     const orc = `<form data-form="orc" class="orc">${linhas}<div class="m-act"><span class="muted sm">O orçamento vale para todos os meses.</span><button class="btn" type="submit">Salvar orçamento</button></div></form>`;
@@ -73,7 +73,7 @@
         <small class="muted">${fr >= 1 ? 'Meta atingida!' : `${J.pct(fr * 100)} · faltam ${J.fmt(falta)}${meses ? ` · cerca de ${J.fmt(J.r2(falta / meses))} por mês até ${J.nomeMes(g.prazo).toLowerCase()}` : ''}`}</small></article>`;
     }).join('')}</div>` : J.secao('Suas metas', J.vazioBox('Nenhuma meta ainda. Crie a primeira abaixo, como uma reserva de emergência.'));
     const sim = `<form class="form" data-form="sim" autocomplete="off">
-        ${J.campo('Aporte mensal (R$)', `<input name="aporte" inputmode="decimal" value="${J.esc(s.aporte)}">`)}
+        ${J.campo('Aporte mensal (R$)', `<input name="aporte" inputmode="numeric" data-money value="${J.fmtNum(J.parse(s.aporte))}">`)}
         ${J.campo('Prazo', `<select name="anos">${J.opts([['1', '1 ano'], ['3', '3 anos'], ['5', '5 anos'], ['10', '10 anos'], ['20', '20 anos']].map((o) => ({ id: o[0], nome: o[1] })), s.anos)}</select>`)}
         ${J.campo('Perfil', `<select name="perfil">${J.opts(Object.keys(PERFIS).map((p) => ({ id: p, nome: `${PERFIS[p].nome} · ${Math.round(PERFIS[p].taxa * 100)}% a.a.` })), s.perfil)}</select>`)}
       </form><div id="sim-r">${J.simResultado()}</div>

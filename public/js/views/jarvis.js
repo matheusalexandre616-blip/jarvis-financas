@@ -4,9 +4,9 @@
   J.views = J.views || {};
 
   const CHAVES = [
-    ['alimentacao', /mercado|supermerc|ifood|delivery|restaurante|lanche|padaria|almo[cç]o|jantar|comida|a[cç]ougue|feira|caf[eé]|pizza/],
-    ['transporte', /uber|\b99\b|gasolina|combust|[oô]nibus|metr[oô]|estacionamento|ped[aá]gio|carro|moto|oficina/],
-    ['saude', /farm[aá]cia|rem[eé]dio|m[eé]dico|consulta|dentista|exame|academia|hospital|plano de sa/],
+    ['alimentacao', /mercado|supermerc|ifood|delivery|restaurante|lanche|padaria|almo[cç]o|jantar|comida|a[cç]ougue|feira|caf[eé]|pizza|p[aã]o|p[aã]es|a[cç]a[ií]|sorvete|hamb[uú]rguer|sushi|marmita|salgado|pastel|churrasco|carne|fruta|verdura|hortifr|sacol[aã]o|refei[cç][aã]o|bebida|refrigerante|doce|bolo/],
+    ['transporte', /uber|\b99\b|gasolina|combust|etanol|[aá]lcool|diesel|posto|[oô]nibus|metr[oô]|trem|t[aá]xi|passagem|bilhete|estacionamento|ped[aá]gio|carro|moto|oficina|pneu|ipva|licenciamento/],
+    ['saude', /farm[aá]cia|drogaria|rem[eé]dio|m[eé]dico|consulta|dentista|exame|academia|hospital|plano de sa|psic[oó]log|terapia|vacina|[oó]tica|[oó]culos/],
     ['lazer', /cinema|\bbar\b|show|viagem|passeio|jogo|festa|ingresso|cerveja|balada/],
     ['educacao', /curso|livro|escola|faculdade|mensalidade|material/],
     ['assinaturas', /netflix|spotify|assinatura|streaming|prime|disney|youtube|icloud/],

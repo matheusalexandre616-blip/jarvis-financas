@@ -167,6 +167,8 @@ input, select { font: inherit; color: var(--tx); }
 .ask .mic.off { opacity: .45; }
 @keyframes ouvir { 0%, 100% { box-shadow: 0 0 0 0 var(--negSoft); } 50% { box-shadow: 0 0 0 8px var(--negSoft); } }
 .voz-dica { display: flex; gap: 6px; align-items: flex-start; line-height: 1.45; }
+.voz-status { font-size: 13px; color: var(--negTx); font-weight: 600; }
+.voz-erro { color: var(--tx); font-weight: 500; }
 .voz-dica svg { flex: none; margin-top: 2px; }
 .bub-voz { display: inline-flex; vertical-align: -2px; margin-right: 6px; opacity: .8; }
 .bub.conf { max-width: 100%; width: 100%; border-color: var(--pos); background: var(--s1); }

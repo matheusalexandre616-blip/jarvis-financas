@@ -17,22 +17,9 @@
 
   J.responder = (q) => {
     const t = q.toLowerCase().trim(), m = J.ui.mes, k = J.doMes(m), ant = J.doMes(J.addMeses(m, -1)), mes = J.mesNome(m).toLowerCase();
-    let r = t.match(/(gastei|paguei|comprei|gasto de)\s*(?:r\$\s*)?([\d.,]+)\s*(?:reais|conto|pila)?\s*(?:no|na|nos|nas|em|com|de|do|da|pro|pra|para)?\s*(.*)$/);
-    if (r) {
-      const v = J.parse(r[2]); if (v <= 0) return 'Não entendi o valor. Tente assim: "gastei 45 no mercado".';
-      const desc = cap((r[3] || 'Gasto').trim()), cat = J.adivinhaCat(desc);
-      J.dados.despesas.push({ id: J.novoId(), desc, cat, valor: v, data: J.dataPadrao(m), pag: 'Pix', pago: true }); J.salvar();
-      const tc = J.soma(J.doMes(m).desp.filter((x) => x.cat === cat));
-      return `Anotado: ${J.fmt(v)} em ${J.CAT[cat].nome} (${desc}), pago via Pix. Com ${J.CAT[cat].nome.toLowerCase()} você já soma ${J.fmt(tc)} em ${mes}. Dá para trocar conta ou categoria em Lançamentos.`;
-    }
-    r = t.match(/(recebi|ganhei|entrou|caiu)\s*(?:r\$\s*)?([\d.,]+)\s*(?:reais)?\s*(?:de|do|da|com|no|na)?\s*(.*)$/);
-    if (r) {
-      const v = J.parse(r[2]); if (v <= 0) return 'Não entendi o valor. Tente assim: "recebi 500 de freela".';
-      const desc = cap((r[3] || 'Entrada').trim()), d = desc.toLowerCase();
-      const tipo = /sal[aá]rio/.test(d) ? 'Salário' : /freela|projeto|servi/.test(d) ? 'Freelance' : /rendiment|juros|dividend/.test(d) ? 'Rendimentos' : /venda|vendi/.test(d) ? 'Vendas' : 'Outros';
-      J.dados.receitas.push({ id: J.novoId(), desc, tipo, valor: v, recebido: v, data: J.dataPadrao(m), pag: 'Conta corrente' }); J.salvar();
-      return `Lancei ${J.fmt(v)} como receita (${tipo}). Recebido em ${mes} até agora: ${J.fmt(J.doMes(m).totRec)}.`;
-    }
+    const it = J.interpretar(q);
+    if (it) return J.lancar(it);
+    if (/^\s*(jarvis\s*)?(adicion|lan[cç]|registr|anot|inclu)/.test(t) || /(gastei|paguei|comprei|recebi|ganhei)\s/.test(t) && !/quanto/.test(t)) return 'Não entendi o valor. Tente assim: "adicionar gasto, 30 reais delivery alimentação" ou "recebi 500 de freela".';
     if (!k.temDados && !/ajuda|o que voc/.test(t)) return `Ainda não há lançamentos em ${mes}. Comece pelo botão + ou me diga, por exemplo, "recebi 3000 de salário".`;
     if (/compar|m[eê]s passado|anterior|subiu|aumentou|caiu|diminuiu/.test(t)) {
       if (!ant.temDados) return `Não há lançamentos em ${J.mesNome(ant.m).toLowerCase()} para comparar.`;
@@ -72,7 +59,7 @@
     if (catQ) { const lc = k.desp.filter((x) => x.cat === catQ.id), o = J.orcamento(catQ.id); return `Com ${catQ.nome.toLowerCase()} foram ${J.fmt(J.soma(lc))} em ${mes}, em ${lc.length} lançamentos.` + (o ? ` O orçamento é ${J.fmt(o)}.` : ''); }
     if (/mais|maior|onde|categoria/.test(t)) { const top = J.porCategoria(k.desp).slice(0, 3); return top.length ? `Onde mais vai seu dinheiro em ${mes}:\n` + top.map((x, i) => `${i + 1}. ${x.c.nome}: ${J.fmt(x.total)} (${J.pct(x.pct)})`).join('\n') : 'Ainda não há despesas neste mês.'; }
     if (/invest|aplicar|guardar|render/.test(t)) return `A sobra de ${mes} é ${J.fmt(Math.max(0, k.saldo))}. Uma divisão comum é começar pela reserva de emergência e só depois renda fixa e variável. Veja as opções e o simulador em Metas financeiras.`;
-    return 'Posso lançar gastos e receitas e responder sobre os seus lançamentos. Experimente:\n• "gastei 45 no mercado"\n• "recebi 500 de freela"\n• "quanto sobrou?"\n• "compare com o mês passado"\n• "o que falta pagar?"\n• "posso gastar 300?"';
+    return 'Posso lançar gastos e receitas e responder sobre os seus lançamentos. Experimente (digitando ou pelo microfone):\n• "adicionar gasto, 30 reais delivery alimentação"\n• "adicionar receita 10,00"\n• "gastei 45 no mercado"\n• "recebi 500 de freela"\n• "quanto sobrou?"\n• "compare com o mês passado"\n• "o que falta pagar?"\n• "posso gastar 300?"';
   };
 
   J.conversar = (q) => {
@@ -84,13 +71,14 @@
   J.views.jarvis = () => {
     const m = J.ui.mes, ins = J.insights(m), al = J.alertas(m);
     const msgs = (J.ui.chat.length ? J.ui.chat : [{ me: false, txt: `Olá${J.dados.config.nome ? ', ' + J.dados.config.nome.split(' ')[0] : ''}! Eu leio só os seus lançamentos: não invento números, e o que for estimativa eu aviso. Pergunte algo ou me conte um gasto.` }])
-      .map((c) => `<div class="bub${c.me ? ' me' : ''}">${J.esc(c.txt).replace(/\n/g, '<br>')}</div>`).join('');
+      .map((c) => `<div class="bub${c.me ? ' me' : ''}">${c.voz ? `<span class="bub-voz" title="Falado">${J.svg('mic', 14, 2)}</span>` : ''}${J.esc(c.txt).replace(/\n/g, '<br>')}</div>`).join('') + J.cartaoPendente();
     const sugs = ['Quanto sobrou?', 'Compare com o mês passado', 'O que falta pagar?', 'Onde gastei mais?', 'Posso gastar 300?', 'Minhas dívidas'];
     return `<div class="grid g2 g-side jv">
       <section class="card chat"><header class="card-h"><h2><span class="ai-dot"></span>Converse com o Jarvis</h2><span class="muted sm">${J.nomeMes(m)}</span></header>
         <div class="msgs" id="msgs" aria-live="polite">${msgs}</div>
         <div class="sugs">${sugs.map((s) => `<button data-act="ask" data-q="${J.esc(s)}">${J.esc(s)}</button>`).join('')}</div>
-        <form class="ask" data-form="chat" autocomplete="off"><input name="q" placeholder="Ex.: gastei 45 no mercado" aria-label="Mensagem para o Jarvis"><button aria-label="Enviar">${J.svg('send', 18, 2.2)}</button></form></section>
+        <form class="ask" data-form="chat" autocomplete="off"><input name="q" placeholder="${J.ui.ouvindo ? 'Ouvindo… pode falar' : 'Ex.: gastei 45 no mercado'}" aria-label="Mensagem para o Jarvis"><button type="button" class="mic${J.ui.ouvindo ? ' on' : ''}${J.vozSuportada ? '' : ' off'}" data-act="voz" aria-pressed="${!!J.ui.ouvindo}" aria-label="${J.ui.ouvindo ? 'Parar de ouvir' : 'Falar com o Jarvis'}" title="${J.vozSuportada ? (J.ui.ouvindo ? 'Parar de ouvir' : 'Falar com o Jarvis') : 'Este navegador não tem reconhecimento de voz'}">${J.svg('mic', 20, 2)}</button><button type="submit" aria-label="Enviar">${J.svg('send', 18, 2.2)}</button></form>
+        <p class="voz-dica muted sm">${J.vozSuportada ? `${J.svg('mic', 13, 2)}<span>Toque no microfone e diga, por exemplo: <i>"Jarvis, adicionar gasto, 30 reais delivery alimentação"</i>. Antes de salvar eu mostro o que entendi.</span>` : 'Comando de voz indisponível neste navegador. Funciona no Chrome (Android ou computador), no Edge e no Safari do iPhone.'}</p></section>
       <div class="stack">
         ${J.secao('Leitura do mês', ins.length ? `<ul class="ins">${ins.map((i) => `<li><span class="ins-ic">${J.svg(i.ic, 16)}</span><div><b>${J.esc(i.t)}</b><p>${J.esc(i.d)}</p></div></li>`).join('')}</ul>` : J.vazioBox('Lance movimentações para o Jarvis analisar.'))}
         ${J.secao('Alertas', al.length ? al.map((a) => `<button class="notif-i ${a.tipo}" data-act="tab" data-tab="${a.ir}"><span class="ni-ic">${J.svg(a.ic, 16)}</span><span><b>${J.esc(a.t)}</b><small>${J.esc(a.d)}</small></span></button>`).join('') : '<p class="muted pad-s">Nada pedindo atenção agora.</p>')}

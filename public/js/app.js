@@ -52,6 +52,7 @@
     $('#app').innerHTML = J.shell(view());
     if (u.animar) { contar(); u.animar = false; } else window.scrollTo(0, y);
     const box = $('#msgs'); if (box) box.scrollTop = box.scrollHeight;
+    const conf = $('.bub.conf'); if (conf && conf.scrollIntoView) conf.scrollIntoView({ block: 'center', behavior: reduzir() ? 'auto' : 'smooth' });
     if (u.modal) { const f = $('.modal input:not([type=checkbox]), .modal select'); if (f && window.matchMedia('(min-width: 761px)').matches) f.focus(); }
   };
   const ir = (tab) => { u.tab = tab; u.sheet = false; u.notif = false; u.animar = true; J.render(); window.scrollTo(0, 0); };

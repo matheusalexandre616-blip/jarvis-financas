@@ -119,41 +119,76 @@
 
   /* ---- voz: Web Speech API do próprio navegador ---- */
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const UA = navigator.userAgent || '';
   J.vozSuportada = !!SR;
-  let rec = null;
+  J.vozAndroid = /Android/i.test(UA);
+  J.vozIOS = /iPhone|iPad|iPod/i.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+  /* navegador embutido de outro app (WhatsApp, Instagram, Facebook...) ou WebView: o reconhecimento costuma não funcionar */
+  J.vozEmbutido = /; wv\)|FBAN|FBAV|Instagram|WhatsApp|Line\/|GSA\//i.test(UA) || (J.vozIOS && !/Safari\//.test(UA));
+  J.vozAtalho = !!(window.navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
+  /* Web app instalado na tela inicial do iPhone: o Safari não oferece reconhecimento de voz ali (bug do WebKit),
+     então o microfone abre o teclado para usar o ditado do próprio iPhone */
+  J.vozDitado = (J.vozIOS && J.vozAtalho) || (J.vozEmbutido && !J.vozAndroid);
+  const DITADO = 'Enquanto isso, dá para usar o microfone do próprio teclado: toque no campo de texto, aperte o microfone do teclado, fale e envie.';
   const ERROS = {
-    'not-allowed': 'O microfone está bloqueado. Libere o acesso ao microfone para este site nas permissões do navegador.',
-    'service-not-allowed': 'O microfone está bloqueado. Libere o acesso ao microfone para este site nas permissões do navegador.',
-    'audio-capture': 'Não encontrei um microfone neste aparelho.',
+    'not-allowed': 'O microfone está bloqueado para este site. Toque no cadeado ao lado do endereço, libere o Microfone e tente de novo.',
+    'service-not-allowed': J.vozIOS ? 'O iPhone não liberou o reconhecimento de voz. Ative o Ditado em Ajustes > Geral > Teclado e use o Safari.' : 'O navegador não liberou o reconhecimento de voz. Abra o Jarvis direto no Chrome.',
+    'audio-capture': 'O microfone não abriu. Feche outros apps que estejam usando o microfone e tente de novo.',
     'network': 'O reconhecimento de voz precisa de internet. Tente de novo quando estiver conectado.',
     'language-not-supported': 'Este navegador não reconhece fala em português.'
   };
+  let rec = null, timer = null, parar = null;
+  const status = (txt) => { const el = document.querySelector('.voz-status'); if (el) el.textContent = txt; };
 
   J.vozOuvir = () => {
-    if (!SR) { J.toast('Este navegador não tem reconhecimento de voz. Use o Chrome (Android ou computador), o Edge ou o Safari (iPhone).'); return; }
-    if (rec) { rec.stop(); return; }
+    if (J.vozDitado || !SR) {
+      const inp = document.querySelector('.chat .ask input');
+      if (inp) { inp.placeholder = 'Toque no microfone do teclado e fale'; inp.focus(); J.toast('Use o microfone do teclado: fale o lançamento e toque em enviar. Eu mostro o que entendi antes de salvar.'); return; }
+    }
+    if (!SR) { J.toast('Este navegador não tem reconhecimento de voz. Abra o Jarvis no Chrome, no Edge ou no Safari. ' + DITADO); return; }
+    if (rec) { if (parar) parar(); return; }
     const r = new SR();
-    r.lang = 'pt-BR'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
-    let final = '', ultimo = '', erro = null;
+    /* No Android o modo contínuo repete frases; lá o próprio Chrome encerra quando você para de falar */
+    const continuo = !J.vozAndroid;
+    r.lang = 'pt-BR'; r.interimResults = true; r.continuous = continuo; r.maxAlternatives = 1;
+    let finais = [], parcial = '', erro = null, abriu = false, falou = false, terminou = false;
+    const texto = () => (finais.join(' ') + ' ' + parcial).replace(/\s+/g, ' ').trim();
+    const reiniciaTimer = (ms) => { clearTimeout(timer); timer = setTimeout(() => { if (parar) parar(); }, ms); };
+    parar = () => { clearTimeout(timer); try { r.stop(); } catch (e) { /* já parou */ } setTimeout(() => { if (!terminou) { try { r.abort(); } catch (e) { /* ignora */ } fim(); } }, 1500); };
+    r.onaudiostart = () => { abriu = true; status('Ouvindo… pode falar. Toque no microfone de novo para terminar.'); reiniciaTimer(9000); };
+    r.onspeechstart = () => { falou = true; };
     r.onresult = (e) => {
-      let parcial = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) final += e.results[i][0].transcript + ' '; else parcial += e.results[i][0].transcript; }
-      ultimo = (final + parcial).replace(/\s+/g, ' ').trim();
-      const inp = document.querySelector('.chat .ask input'); if (inp) inp.value = ultimo;
+      falou = true; finais = []; parcial = '';
+      for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) finais.push(t); else parcial += t; }
+      const inp = document.querySelector('.chat .ask input'); if (inp) inp.value = texto();
+      status('Entendendo: "' + texto() + '"');
+      reiniciaTimer(continuo ? 2200 : 6000); /* depois de uma pausa na fala, encerra sozinho */
     };
     r.onerror = (e) => { erro = e.error; };
-    r.onend = () => {
-      rec = null; J.ui.ouvindo = false;
-      const txt = (final.trim() || ultimo).trim();
+    const fim = () => {
+      if (terminou) return; terminou = true;
+      clearTimeout(timer); rec = null; parar = null; J.ui.ouvindo = false;
+      const txt = texto();
+      J.ui.vozErro = '';
       if (txt) J.ouvido(txt);
-      else if (erro && erro !== 'aborted') J.toast(ERROS[erro] || (erro === 'no-speech' ? 'Não ouvi nada. Toque no microfone e fale perto do aparelho.' : 'Não consegui ouvir. Tente de novo.'));
-      else J.toast('Não ouvi nada. Toque no microfone e fale perto do aparelho.');
+      else {
+        let msg;
+        if (erro && ERROS[erro]) msg = ERROS[erro];
+        else if (J.vozEmbutido) msg = 'O microfone não funciona dentro de outro app (WhatsApp, Instagram…). Abra o link do Jarvis direto no ' + (J.vozIOS ? 'Safari' : 'Chrome') + '.';
+        else if (!abriu) msg = 'O microfone não chegou a abrir' + (erro ? ` (${erro})` : '') + '. Verifique se o site tem permissão de microfone' + (J.vozAtalho ? ' ou abra pelo navegador em vez do atalho da tela inicial' : '') + '.';
+        else msg = falou ? 'Ouvi sua voz, mas não consegui transcrever. Tente de novo falando um pouco mais devagar.' : 'Não ouvi nada. Toque no microfone uma vez (sem segurar), espere aparecer "Ouvindo" e fale.';
+        J.ui.vozErro = msg + ' ' + DITADO;
+        J.toast(msg);
+      }
       J.render();
     };
-    try { r.start(); } catch (er) { J.toast('Não consegui ligar o microfone. Tente de novo.'); return; }
-    rec = r; J.ui.ouvindo = true; J.ui.pendente = null;
+    r.onend = fim;
+    try { r.start(); } catch (er) { rec = null; parar = null; J.toast('Não consegui ligar o microfone. Tente de novo.'); return; }
+    rec = r; J.ui.ouvindo = true; J.ui.pendente = null; J.ui.vozErro = '';
     if (J.ui.tab !== 'jarvis') J.ui.tab = 'jarvis';
     J.render();
+    status('Ligando o microfone…');
+    reiniciaTimer(9000);
   };
 
   /* O que foi falado: lançamento pede confirmação; pergunta é respondida na hora */

@@ -64,7 +64,10 @@
 
   J.conversar = (q) => {
     q = String(q || '').trim(); if (!q) return;
-    J.ui.chat.push({ me: true, txt: q }, { me: false, txt: J.responder(q) });
+    /* lançamento (digitado, ditado pelo teclado ou falado) sempre passa pelo cartão de confirmação */
+    const it = J.interpretar(q);
+    if (it) { J.ui.chat.push({ me: true, txt: q }); J.ui.pendente = Object.assign(it, { fala: q }); }
+    else J.ui.chat.push({ me: true, txt: q }, { me: false, txt: J.responder(q) });
     if (J.ui.chat.length > 40) J.ui.chat = J.ui.chat.slice(-40);
   };
 
@@ -78,7 +81,12 @@
         <div class="msgs" id="msgs" aria-live="polite">${msgs}</div>
         <div class="sugs">${sugs.map((s) => `<button data-act="ask" data-q="${J.esc(s)}">${J.esc(s)}</button>`).join('')}</div>
         <form class="ask" data-form="chat" autocomplete="off"><input name="q" placeholder="${J.ui.ouvindo ? 'Ouvindo… pode falar' : 'Ex.: gastei 45 no mercado'}" aria-label="Mensagem para o Jarvis"><button type="button" class="mic${J.ui.ouvindo ? ' on' : ''}${J.vozSuportada ? '' : ' off'}" data-act="voz" aria-pressed="${!!J.ui.ouvindo}" aria-label="${J.ui.ouvindo ? 'Parar de ouvir' : 'Falar com o Jarvis'}" title="${J.vozSuportada ? (J.ui.ouvindo ? 'Parar de ouvir' : 'Falar com o Jarvis') : 'Este navegador não tem reconhecimento de voz'}">${J.svg('mic', 20, 2)}</button><button type="submit" aria-label="Enviar">${J.svg('send', 18, 2.2)}</button></form>
-        <p class="voz-dica muted sm">${J.vozSuportada ? `${J.svg('mic', 13, 2)}<span>Toque no microfone e diga, por exemplo: <i>"Jarvis, adicionar gasto, 30 reais delivery alimentação"</i>. Antes de salvar eu mostro o que entendi.</span>` : 'Comando de voz indisponível neste navegador. Funciona no Chrome (Android ou computador), no Edge e no Safari do iPhone.'}</p></section>
+        ${J.ui.ouvindo ? `<p class="voz-status" role="status" aria-live="polite">Ligando o microfone…</p>` : ''}
+        <p class="voz-dica muted sm">${J.svg('mic', 13, 2)}<span>${J.ui.vozErro ? `<b class="voz-erro">${J.esc(J.ui.vozErro)}</b>`
+          : !J.vozSuportada ? 'Comando de voz indisponível neste navegador. Abra o Jarvis no Chrome, no Edge ou no Safari, ou use o microfone do próprio teclado para ditar no campo de texto.'
+          : J.vozDitado ? 'No atalho da tela inicial do iPhone o Safari não libera o reconhecimento de voz. Toque no microfone daqui, depois no microfone do teclado, fale, por exemplo: <i>"Jarvis, adicionar gasto, 30 reais delivery alimentação"</i>, e envie. Eu mostro o que entendi antes de salvar.'
+          : J.vozEmbutido ? `Parece que o Jarvis foi aberto dentro de outro app. Para o microfone funcionar, abra o link direto no ${J.vozIOS ? 'Safari' : 'Chrome'}.`
+          : 'Toque no microfone uma vez (sem segurar), fale, por exemplo: <i>"Jarvis, adicionar gasto, 30 reais delivery alimentação"</i>, e toque de novo ou faça uma pausa. Antes de salvar eu mostro o que entendi.'}</span></p></section>
       <div class="stack">
         ${J.secao('Leitura do mês', ins.length ? `<ul class="ins">${ins.map((i) => `<li><span class="ins-ic">${J.svg(i.ic, 16)}</span><div><b>${J.esc(i.t)}</b><p>${J.esc(i.d)}</p></div></li>`).join('')}</ul>` : J.vazioBox('Lance movimentações para o Jarvis analisar.'))}
         ${J.secao('Alertas', al.length ? al.map((a) => `<button class="notif-i ${a.tipo}" data-act="tab" data-tab="${a.ir}"><span class="ni-ic">${J.svg(a.ic, 16)}</span><span><b>${J.esc(a.t)}</b><small>${J.esc(a.d)}</small></span></button>`).join('') : '<p class="muted pad-s">Nada pedindo atenção agora.</p>')}

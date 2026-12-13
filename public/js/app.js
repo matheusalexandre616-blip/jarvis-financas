@@ -226,7 +226,7 @@
       };
       leitor.readAsText(arq); return;
     }
-    const pk = el.getAttribute('data-pend'); if (pk && u.pendente) { u.pendente[pk] = el.value; return; }
+    const pk = el.getAttribute('data-pend'); if (pk && u.pendente) { u.pendente[pk] = pk === 'data' ? (/^\d{4}-\d{2}-\d{2}$/.test(el.value) ? el.value : null) : el.value; if (pk === 'pag') J.render(); return; }
     const k = el.getAttribute('data-filtro'); if (k) { u.filtro[k] = el.value; u.filtro.pag = 1; J.render(); }
   });
   document.addEventListener('keydown', (e) => {

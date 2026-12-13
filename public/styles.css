@@ -176,7 +176,7 @@ input, select { font: inherit; color: var(--tx); }
 .conf-l dt { color: var(--mut); font-size: 13px; }
 .conf-l dd { margin: 0; font-weight: 600; }
 .conf-l dd.pos { color: var(--posTx); } .conf-l dd.neg { color: var(--negTx); }
-.conf-l select { height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line2); background: var(--s2); color: var(--tx); font-weight: 500; }
+.conf-l select, .conf-l input { height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line2); background: var(--s2); color: var(--tx); font-weight: 500; }
 .conf-a { display: flex; gap: 8px; flex-wrap: wrap; }
 .sugs { display: flex; gap: 8px; flex-wrap: wrap; }
 .sugs button { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line2); color: var(--tx2); font-size: 13px; }

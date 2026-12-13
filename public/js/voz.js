@@ -14,12 +14,13 @@
       // "3 mil", "1,5 mil"
       if (w === 'mil' && out.length && /^\d[\d.,]*$/.test(out[out.length - 1])) { out[out.length - 1] = String(J.r2(J.numeroBR(out[out.length - 1]) * 1000)); i++; continue; }
       if (!(w in UNID) && w !== 'mil') { out.push(tk[i]); i++; continue; }
-      let j = i, total = 0, grupo = 0, palavras = [];
+      let j = i, total = 0, grupo = 0, ultimo = Infinity, palavras = [];
+      /* "vinte e cinco" junta (5 < 20); "cinco e noventa" não junta: são reais e centavos */
       while (j < tk.length) {
         const x = semAcento(tk[j]);
-        if (x in UNID) { grupo += UNID[x]; palavras.push(x); j++; }
-        else if (x === 'mil') { total += (grupo || 1) * 1000; grupo = 0; palavras.push(x); j++; }
-        else if (x === 'e' && j + 1 < tk.length && (semAcento(tk[j + 1]) in UNID) && palavras.length) { j++; }
+        if (x in UNID && (!palavras.length || UNID[x] < ultimo)) { grupo += UNID[x]; ultimo = UNID[x] < 10 ? 1 : UNID[x] < 100 ? 10 : 100; palavras.push(x); j++; }
+        else if (x === 'mil' && palavras[palavras.length - 1] !== 'mil') { total += (grupo || 1) * 1000; grupo = 0; ultimo = 1000; palavras.push(x); j++; }
+        else if (x === 'e' && j + 1 < tk.length && palavras.length && ((semAcento(tk[j + 1]) in UNID && UNID[semAcento(tk[j + 1])] < ultimo) || false)) { j++; }
         else break;
       }
       const prox = j < tk.length ? semAcento(tk[j]) : '';
@@ -42,79 +43,132 @@
   };
 
   const CAT_NOMES = [
-    ['alimentacao', /\b(alimentacao|alimentacoes)\b/], ['moradia', /\bmoradia\b/], ['transporte', /\btransportes?\b/],
-    ['saude', /\bsaude\b/], ['lazer', /\blazer\b/], ['educacao', /\beducacao\b/], ['assinaturas', /\bassinaturas?\b/], ['outros', /\boutros\b/]
+    ['alimentacao', /\b(?:(?:na|em|de|da|com) )?(?:categoria )?(?:alimentacao|alimentacoes)\b/], ['moradia', /\b(?:(?:na|em|de|da|com) )?(?:categoria )?moradias?\b/],
+    ['transporte', /\b(?:(?:no|na|em|de|com) )?(?:categoria )?transportes?\b/], ['saude', /\b(?:(?:na|em|de|da|com) )?(?:categoria )?saudes?\b/],
+    ['lazer', /\b(?:(?:no|na|em|de|com) )?(?:categoria )?lazer(?:es)?\b/], ['educacao', /\b(?:(?:na|em|de|da|com) )?(?:categoria )?(?:educacao|educacoes)\b/],
+    ['assinaturas', /\b(?:(?:na|nas|em|de|com) )?(?:categoria )?assinaturas?\b/], ['outros', /\b(?:(?:na|em|de) )?categoria outros\b|\b(?:em|de) outros\b/]
   ];
-  const CMD = /\b(adicionar|adicione|adiciona|adicionei|lancar|lanca|lance|registrar|registra|registre|anotar|anota|anote|incluir|inclui|inclua|colocar|coloca|coloque|botar|bota|cadastrar|cadastra|nova|novo|inserir|insere|insira)\b/;
-  const NOME_REC = /\b(receita|entrada|recebimento|ganho)\b/, NOME_DESP = /\b(gasto|despesa|saida|compra|pagamento)\b/;
-  const VERBO_REC = /\b(recebi|ganhei|entrou|caiu)\b/, VERBO_DESP = /\b(gastei|paguei|comprei)\b/;
-  const PERGUNTA = /^(quanto|quantos|quantas|qual|quais|como|onde|posso|compar|o que|sera|me diga|mostra|mostre)/;
-  const LIGA = '(?:de|do|da|dos|das|no|na|nos|nas|em|com|pro|pra|para|o|a|os|as|e|um|uma|valor|categoria|reais|real|conto|contos|pila|r\\$)';
+  const CMD = /\b(adicionar|adicione|adiciona|adicionei|lancar|lanca|lance|lancei|registrar|registra|registre|anotar|anota|anote|incluir|inclui|inclua|colocar|coloca|coloque|botar|bota|bote|poe|ponha|cadastrar|cadastra|cadastre|marcar|marca|marque|salvar|salva|salve|criar|cria|crie|inserir|insere|insira|nova|novo)\b/;
+  const NOME_REC = /\b(receitas?|entradas?|recebimentos?|ganhos?|rendas?)\b/;
+  const NOME_DESP = /\b(gastos?|despesas?|saidas?|compras?|pagamentos?|contas? de)\b/;
+  const VERBO_REC = /\b(recebi|recebemos|ganhei|ganhamos|entrou|entraram|caiu|cairam|depositaram|recebido)\b/;
+  const VERBO_DESP = /\b(gastei|gastamos|gastou|gastaram|gastar|pagou|comprou|paguei|pagamos|pagar|comprei|compramos|comprar|torrei|saiu|sairam)\b/;
+  const DICA_REC = /\b(salario|freela|freelance|renda|rendimentos?|dividendos?|juros|decimo terceiro|13o|ferias|pro labore|reembolso)\b/;
+  const PERGUNTA = /^(quanto|quantos|quantas|qual|quais|como|onde|quando|posso|devo|da pra|compar|o que|sera|me diga|mostra|mostre|me mostra|lista|liste|resumo)/;
+  const LIGA = '(?:de|do|da|dos|das|no|na|nos|nas|em|com|pro|pra|para|pelo|pela|o|a|os|as|e|eu|ai|la|aqui|um|uma|uns|umas|valor|categoria|reais|real|conto|contos|pila|pilas|pratas|r\\$)';
+  const MESES_N = { janeiro: 1, fevereiro: 2, marco: 3, abril: 4, maio: 5, junho: 6, julho: 7, agosto: 8, setembro: 9, outubro: 10, novembro: 11, dezembro: 12 };
+  const somaDias = (iso, n) => { const d = new Date(iso + 'T12:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${J.pad(d.getMonth() + 1)}-${J.pad(d.getDate())}`; };
 
-  /* Entende um pedido de lançamento. Devolve { tipo, valor, desc, cat | tipoRec } ou null se não for lançamento. */
+  /* Data dita na frase: "ontem", "anteontem", "dia 10", "dia 5 de novembro", "10/12" */
+  const extrairData = (s) => {
+    const m = J.ui.mes, base = J.HOJE;
+    let r = s.match(/\b(anteontem|antes de ontem)\b/); if (r) return { data: somaDias(base, -2), s: s.replace(r[0], ' ') };
+    r = s.match(/\bontem\b/); if (r) return { data: somaDias(base, -1), s: s.replace(r[0], ' ') };
+    r = s.match(/\b(?:(?:no|em) )?dia (\d{1,2})(?: (?:de )?(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro))?\b/);
+    if (r) { const mm = r[2] ? `${m.slice(0, 4)}-${J.pad(MESES_N[r[2]])}` : m; return { data: J.dataNoMes(mm, +r[1]), s: s.replace(r[0], ' ') }; }
+    r = s.match(/\b(?:(?:no|em) )?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+    if (r && +r[2] >= 1 && +r[2] <= 12) { const ano = r[3] ? (r[3].length === 2 ? '20' + r[3] : r[3]) : m.slice(0, 4); return { data: J.dataNoMes(`${ano}-${J.pad(+r[2])}`, +r[1]), s: s.replace(r[0], ' ') }; }
+    s = s.replace(/\bhoje\b/, ' ');
+    return { data: null, s };
+  };
+
+  /* Conta ou forma de pagamento: "no pix", "no cartão", "no débito", "em dinheiro", "no Nubank" */
+  const extrairPag = (s) => {
+    const nomes = J.dados.contas.map((c) => c.nome).concat(J.dados.cartoes.map((c) => c.nome)).concat(['Santander', 'Bradesco', 'Nubank', 'Itaú', 'Banco do Brasil', 'Caixa', 'Inter'])
+      .sort((a, b) => b.length - a.length);
+    for (let i = 0; i < nomes.length; i++) {
+      const n = semAcento(nomes[i].toLowerCase()).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); if (!n) continue;
+      const re = new RegExp(`\\b(?:no|na|pelo|pela|via|com o|com a|do|da) (?:cartao (?:do |da )?)?${n.replace(/^cartao /, '(?:cartao )?')}\\b`), r = s.match(re);
+      if (r) return { pag: nomes[i], s: s.replace(r[0], ' ') };
+    }
+    const fixos = [[/\b(?:(?:no|via|pelo|por|com|de|em) )?pix\b/, 'Pix'], [/\b(?:(?:em|no|com) )?(?:dinheiro|especie)\b/, 'Dinheiro'],
+      [/\b(?:(?:no|com o|pelo|em) )?(?:cartao de debito|debito)\b/, 'Cartão de débito'], [/\b(?:(?:no|com o|pelo|em) )?(?:cartao de credito|cartao|credito)\b/, 'Cartão de crédito'],
+      [/\b(?:(?:no|com o|pelo) )?(?:vale refeicao|vale-refeicao|vr)\b/, 'Vale-refeição']];
+    for (let i = 0; i < fixos.length; i++) { const r = s.match(fixos[i][0]); if (r) return { pag: fixos[i][1], s: s.replace(r[0], ' ') }; }
+    return { pag: null, s };
+  };
+  const eCartao = (pag) => pag === 'Cartão de crédito' || J.dados.cartoes.some((c) => c.nome === pag);
+
+  /* Valor: prefere o número marcado como dinheiro ("R$ 30", "30 reais"); senão o primeiro número */
+  const extrairValor = (s) => {
+    const cent = '(?:\\s*e\\s*(\\d{1,2})(?:\\s*centavos?)?)?';
+    const centSo = '(?:\\s*e\\s*(?:(\\d{1,2})\\s*centavos?|(\\d{2})\\b(?!\\s*(?:reais|real|mil))))?';
+    const cands = [
+      new RegExp(`r\\$\\s*(\\d[\\d.,]*)(?:\\s*(?:reais|real))?${cent}`),
+      new RegExp(`(\\d[\\d.,]*)\\s*(?:reais|real|conto|contos|pila|pilas|pratas|r\\$)(?![a-z])${cent}`)
+    ].map((re) => s.match(re)).filter(Boolean).sort((a, b) => a.index - b.index);
+    let r = cands[0], v;
+    if (r) v = J.numeroBR(r[1]) + (r[2] ? parseInt(r[2], 10) / 100 : 0);
+    else if ((r = s.match(/(\d+)\s*centavos?\b/))) v = parseInt(r[1], 10) / 100;
+    else if ((r = s.match(new RegExp(`(\\d[\\d.,]*)${centSo}`)))) v = J.numeroBR(r[1]) + ((r[2] || r[3]) ? parseInt(r[2] || r[3], 10) / 100 : 0);
+    if (!r) return null;
+    return { valor: J.r2(v), s: s.slice(0, r.index) + ' ' + s.slice(r.index + r[0].length) };
+  };
+
+  /* Entende um pedido de lançamento. Devolve { tipo, valor, desc, cat | tipoRec, data, pag } ou null se não for lançamento. */
   J.interpretar = (fala) => {
     let t = String(fala || '').replace(/(\d)\s*,\s*(\d)/g, '$1\u0001$2').replace(/(\d)\s*\.\s*(\d)/g, '$1\u0002$2');
     t = t.replace(/[,;:!?¿¡"“”()]+/g, ' ').replace(/\.(\s|$)/g, ' ').replace(/\u0001/g, ',').replace(/\u0002/g, '.');
-    t = t.toLowerCase().replace(/\s+/g, ' ').trim().replace(/^(ok |ei |oi |e ai |ola )?jarvis\b\s*/, '');
+    t = t.toLowerCase().replace(/(^|\s)[-–—]+(?=\s|$)/g, ' ').replace(/(\d)\s*r\s*\$/g, '$1 reais ').replace(/\br\s*\$\s*/g, 'r$').replace(/\brs\s*(?=\d)/g, 'r$').replace(/(^|\s)\$\s*(?=\d)/g, '$1r$')
+      .replace(/\s+/g, ' ').trim().replace(/^((ok|ei|oi|ola|fala|alo|e ai|hey) )?jarvis\b\s*/, '').replace(/\b(por favor|pra mim|para mim|pfv|pf)\b/g, ' ');
+    t = extensoParaDigitos(t).replace(/(\d)\s*k\b/g, '$1 mil');
     t = extensoParaDigitos(t);
-    const s = semAcento(t);
+    let s = semAcento(t).replace(/\s+/g, ' ').trim();
     if (!s || PERGUNTA.test(s)) return null;
 
     // receita ou gasto: o que aparecer primeiro
     const pos = (re) => { const m = s.match(re); return m ? m.index : -1; };
-    const cmd = CMD.test(s), pr = cmd ? pos(NOME_REC) : -1, pd = cmd ? pos(NOME_DESP) : -1, vr = pos(VERBO_REC), vd = pos(VERBO_DESP);
-    const cands = [[pr, 'receita'], [pd, 'despesa'], [vr, 'receita'], [vd, 'despesa']].filter((c) => c[0] >= 0).sort((a, b) => a[0] - b[0]);
-    if (!cands.length) return null;
-    const tipo = cands[0][1];
+    const cmd = CMD.test(s);
+    const cands = [[pos(NOME_REC), 'receita'], [pos(NOME_DESP), 'despesa'], [pos(VERBO_REC), 'receita'], [pos(VERBO_DESP), 'despesa']].filter((c) => c[0] >= 0).sort((a, b) => a[0] - b[0]);
+    let tipo = cands.length ? cands[0][1] : null;
+    if (!tipo && (cmd || /^(r\$\s*)?\d/.test(s))) tipo = DICA_REC.test(s) ? 'receita' : 'despesa';
+    if (!tipo) return null;
 
-    // valor: "R$ 30", "30 reais e 50 centavos", "10,00", "1.500", "3 mil"
-    const reValor = /(?:r\$\s*)?(\d[\d.,]*)(?:\s*(?:reais|real|conto|contos|pila|pilas)\b)?(?:\s*e\s*(\d{1,2})\s*centavos?\b)?/;
-    const mv = s.match(reValor);
-    if (!mv) return null;
-    let valor = J.numeroBR(mv[1]);
-    if (mv[2]) valor += parseInt(mv[2], 10) / 100;
-    valor = J.r2(valor);
-    if (!(valor > 0)) return null;
+    const dt = extrairData(s); s = dt.s;
+    const pg = extrairPag(s); s = pg.s;
+    const vl = extrairValor(s); if (!vl || !(vl.valor > 0)) return null;
+    s = vl.s;
 
-    // categoria dita pelo nome ("alimentação", "na categoria transporte")
-    let cat = null, resto = s.slice(0, mv.index) + ' ' + s.slice(mv.index + mv[0].length);
-    if (tipo === 'despesa') {
-      for (let i = 0; i < CAT_NOMES.length; i++) {
-        const m = resto.match(CAT_NOMES[i][1]);
-        if (m) { cat = CAT_NOMES[i][0]; resto = resto.slice(0, m.index).replace(/(\s(na |em |de |da |com )?categoria\s*)$/, ' ') + ' ' + resto.slice(m.index + m[0].length); break; }
-      }
-    }
+    let cat = null;
+    if (tipo === 'despesa') for (let i = 0; i < CAT_NOMES.length; i++) { const m = s.match(CAT_NOMES[i][1]); if (m) { cat = CAT_NOMES[i][0]; s = s.replace(m[0], ' '); break; } }
+
     // descrição: o que sobra, sem o comando, o tipo e as palavras de ligação
-    resto = resto.replace(CMD, ' ').replace(tipo === 'receita' ? NOME_REC : NOME_DESP, ' ').replace(tipo === 'receita' ? VERBO_REC : VERBO_DESP, ' ')
-      .replace(/\b(por favor|pra mim|para mim|hoje|agora|centavos?)\b/g, ' ').replace(/\s+/g, ' ').trim();
-    for (let k = 0; k < 3; k++) resto = (' ' + resto + ' ').replace(new RegExp(`^\\s*(${LIGA}\\s+)+`), '').replace(new RegExp(`(\\s+${LIGA})+\\s*$`), '').trim();
-    if (new RegExp(`^${LIGA}$`).test(resto)) resto = '';
+    const tira = (re) => { s = s.replace(new RegExp(re.source, 'g'), ' '); };
+    [CMD, NOME_REC, NOME_DESP, VERBO_REC, VERBO_DESP].forEach(tira);
+    s = s.replace(/\b(agora|centavos?|aqui|ai|mil|acabei de|acabamos de|tive um|tive uma|tivemos um|fiz um|fiz uma|meu|minha|meus|minhas)\b/g, ' ').replace(/^\s*(eu|nos|a gente)\s+/, ' ').replace(/\s+/g, ' ').trim();
+    s = s.replace(new RegExp(`\\b(${LIGA}\\s+)+(?=${LIGA}\\s)`, 'g'), '');
+    for (let k = 0; k < 4; k++) s = s.replace(new RegExp(`^(${LIGA}\\s+)+`), '').replace(new RegExp(`(\\s+${LIGA})+$`), '').trim();
+    if (new RegExp(`^${LIGA}$`).test(s)) s = '';
     // devolve os acentos da fala original quando a palavra existir nela
-    const original = t.split(' '), mapa = {}; original.forEach((w) => { mapa[semAcento(w)] = w; });
-    let desc = resto.split(' ').map((w) => mapa[w] || w).join(' ').trim();
+    const mapa = {}; t.split(' ').forEach((w) => { mapa[semAcento(w)] = w; });
+    let desc = s.split(' ').map((w) => mapa[w] || w).join(' ').trim();
 
+    const base = { tipo, valor: vl.valor, data: dt.data, pag: pg.pag };
     if (tipo === 'despesa') {
       if (!cat) cat = J.adivinhaCat(desc || s);
       if (!desc) desc = J.CAT[cat].nome;
-      return { tipo, valor, desc: cap(desc), cat };
+      return Object.assign(base, { desc: cap(desc), cat });
     }
-    const d = semAcento(desc + ' ' + s);
+    const d = semAcento(desc + ' ' + t);
     const tipoRec = /salario/.test(d) ? 'Salário' : /decimo terceiro|13o/.test(d) ? 'Décimo terceiro' : /vale.?refeicao|\bvr\b/.test(d) ? 'Vale-refeição' : /freela|projeto|servico/.test(d) ? 'Freelance'
       : /rendiment|juros|dividend/.test(d) ? 'Rendimentos' : /aluguel/.test(d) ? 'Aluguel recebido' : /venda|vendi/.test(d) ? 'Vendas' : 'Outros';
     if (!desc) desc = tipoRec !== 'Outros' ? tipoRec : 'Receita';
-    return { tipo, valor, desc: cap(desc), tipoRec };
+    return Object.assign(base, { desc: cap(desc), tipoRec });
   };
 
   /* Grava o lançamento entendido e devolve a resposta do Jarvis */
   J.lancar = (it) => {
-    const m = J.ui.mes, mes = J.mesNome(m).toLowerCase();
+    const data = it.data || J.dataPadrao(J.ui.mes), m = data.slice(0, 7), mes = J.mesNome(m).toLowerCase();
+    let aviso = '';
+    if (m !== J.ui.mes) { J.ui.mes = m; aviso = ` Mostrando ${J.nomeMes(m).toLowerCase()}.`; }
     if (it.tipo === 'despesa') {
-      J.dados.despesas.push({ id: J.novoId(), desc: it.desc, cat: it.cat, valor: it.valor, data: J.dataPadrao(m), pag: 'Pix', pago: true }); J.salvar();
+      const pag = it.pag || 'Pix', pago = !eCartao(pag);
+      J.dados.despesas.push({ id: J.novoId(), desc: it.desc, cat: it.cat, valor: it.valor, data, pag, pago }); J.salvar();
       const tc = J.soma(J.doMes(m).desp.filter((x) => x.cat === it.cat));
-      return `Anotado: ${J.fmt(it.valor)} em ${J.CAT[it.cat].nome} (${it.desc}), pago via Pix. Com ${J.CAT[it.cat].nome.toLowerCase()} você já soma ${J.fmt(tc)} em ${mes}. Dá para trocar conta ou categoria em Lançamentos.`;
+      return `Anotado: ${J.fmt(it.valor)} em ${J.CAT[it.cat].nome} (${it.desc}), dia ${J.dia(data)}, ${pago ? 'pago via ' + pag : 'no ' + pag + ', pendente até pagar a fatura'}. Com ${J.CAT[it.cat].nome.toLowerCase()} você já soma ${J.fmt(tc)} em ${mes}.${aviso}`;
     }
-    J.dados.receitas.push({ id: J.novoId(), desc: it.desc, tipo: it.tipoRec, valor: it.valor, recebido: it.valor, data: J.dataPadrao(m), pag: 'Conta corrente' }); J.salvar();
-    return `Lancei ${J.fmt(it.valor)} como receita (${it.tipoRec}${it.desc !== it.tipoRec && it.desc !== 'Receita' ? ', ' + it.desc : ''}). Recebido em ${mes} até agora: ${J.fmt(J.doMes(m).totRec)}.`;
+    J.dados.receitas.push({ id: J.novoId(), desc: it.desc, tipo: it.tipoRec, valor: it.valor, recebido: it.valor, data, pag: it.pag || 'Conta corrente' }); J.salvar();
+    return `Lancei ${J.fmt(it.valor)} como receita (${it.tipoRec}${it.desc !== it.tipoRec && it.desc !== 'Receita' ? ', ' + it.desc : ''}), dia ${J.dia(data)}. Recebido em ${mes} até agora: ${J.fmt(J.doMes(m).totRec)}.${aviso}`;
   };
 
   /* ---- voz: Web Speech API do próprio navegador ---- */
@@ -213,7 +267,8 @@
       <b>${desp ? 'Lançar este gasto?' : 'Lançar esta receita?'}</b>
       <dl class="conf-l"><dt>Valor</dt><dd class="num ${desp ? 'neg' : 'pos'}">${J.fmtReal(p.valor)}</dd><dt>Descrição</dt><dd>${J.esc(p.desc)}</dd>
         <dt>${desp ? 'Categoria' : 'Tipo'}</dt><dd>${sel}</dd>
-        <dt>Data</dt><dd>${J.dia(J.dataPadrao(m))} · ${desp ? 'pago via Pix' : 'recebido na conta corrente'}</dd></dl>
+        <dt>Data</dt><dd><input type="date" data-pend="data" value="${p.data || J.dataPadrao(m)}" aria-label="Data"></dd>
+        <dt>${desp ? 'Pago com' : 'Entrou em'}</dt><dd><select data-pend="pag" aria-label="Conta ou forma de pagamento">${J.opts(J.nomesContas(), p.pag || (desp ? 'Pix' : 'Conta corrente'))}</select>${desp && eCartao(p.pag || 'Pix') ? '<small class="muted"> fica pendente até pagar a fatura</small>' : ''}</dd></dl>
       <div class="conf-a"><button class="btn sm" data-act="vozok">${J.svg('check', 16, 2.4)} Lançar</button><button class="btn sm ghost" data-act="vozcorrigir">Corrigir texto</button><button class="btn sm ghost" data-act="vozcancel">Cancelar</button></div></div>`;
   };
 })(window.J);

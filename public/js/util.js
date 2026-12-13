@@ -87,6 +87,7 @@ window.J = window.J || {};
     search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3',
     grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
     send: 'M5 12h14M13 6l6 6-6 6',
+    mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3M8 21h8',
     trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
     edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
     trend: 'M3 17l6-6 4 4 8-8M14 7h7v7',

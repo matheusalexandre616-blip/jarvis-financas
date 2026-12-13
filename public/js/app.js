@@ -108,6 +108,10 @@
       case 'pag': u.filtro.pag += +b.getAttribute('data-d'); { const t = $('#tabela-lanc'); if (t) { t.innerHTML = J.tabelaLanc(); return; } } break;
       case 'limpar': u.filtro = { q: '', tipo: '', cat: '', conta: '', status: '', pag: 1 }; break;
       case 'ask': J.conversar(b.getAttribute('data-q')); if (u.tab !== 'jarvis') { ir('jarvis'); return; } break;
+      case 'voz': J.vozOuvir(); return;
+      case 'vozok': J.vozConfirmar(); break;
+      case 'vozcancel': J.vozCancelar(); break;
+      case 'vozcorrigir': { const p = u.pendente; u.pendente = null; J.render(); const i = $('.chat .ask input'); if (i && p) { i.value = p.fala; i.focus(); } return; }
       case 'csv': J.baixarCSV(); return;
       case 'backup': J.baixar(`jarvis-backup-${J.HOJE}.json`, J.exportar(), 'application/json'); J.toast('Backup exportado.'); return;
       case 'importar': { const f = $('#arquivo'); if (f) f.click(); return; }
@@ -221,6 +225,7 @@
       };
       leitor.readAsText(arq); return;
     }
+    const pk = el.getAttribute('data-pend'); if (pk && u.pendente) { u.pendente[pk] = el.value; return; }
     const k = el.getAttribute('data-filtro'); if (k) { u.filtro[k] = el.value; u.filtro.pag = 1; J.render(); }
   });
   document.addEventListener('keydown', (e) => {

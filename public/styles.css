@@ -161,6 +161,21 @@ input, select { font: inherit; color: var(--tx); }
 .msgs { flex: 1; min-height: 280px; max-height: 56vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px; }
 .bub { max-width: 86%; padding: 11px 14px; border-radius: 16px 16px 16px 4px; background: var(--s2); border: 1px solid var(--line); font-size: 14px; line-height: 1.5; animation: up .25s ease-out; overflow-wrap: anywhere; }
 .bub.me { align-self: flex-end; background: var(--pos); color: var(--btnTx); border-color: transparent; border-radius: 16px 16px 4px 16px; font-weight: 500; }
+.ask .mic { background: var(--s2); color: var(--tx2); border: 1px solid var(--line2); }
+.ask .mic:hover { color: var(--posTx); border-color: var(--pos); }
+.ask .mic.on { background: var(--neg); color: #fff; border-color: transparent; animation: ouvir 1.4s ease-in-out infinite; }
+.ask .mic.off { opacity: .45; }
+@keyframes ouvir { 0%, 100% { box-shadow: 0 0 0 0 var(--negSoft); } 50% { box-shadow: 0 0 0 8px var(--negSoft); } }
+.voz-dica { display: flex; gap: 6px; align-items: flex-start; line-height: 1.45; }
+.voz-dica svg { flex: none; margin-top: 2px; }
+.bub-voz { display: inline-flex; vertical-align: -2px; margin-right: 6px; opacity: .8; }
+.bub.conf { max-width: 100%; width: 100%; border-color: var(--pos); background: var(--s1); }
+.conf-l { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 10px 0 12px; align-items: center; }
+.conf-l dt { color: var(--mut); font-size: 13px; }
+.conf-l dd { margin: 0; font-weight: 600; }
+.conf-l dd.pos { color: var(--posTx); } .conf-l dd.neg { color: var(--negTx); }
+.conf-l select { height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line2); background: var(--s2); color: var(--tx); font-weight: 500; }
+.conf-a { display: flex; gap: 8px; flex-wrap: wrap; }
 .sugs { display: flex; gap: 8px; flex-wrap: wrap; }
 .sugs button { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line2); color: var(--tx2); font-size: 13px; }
 .sugs button:hover { border-color: var(--pos); color: var(--posTx); }

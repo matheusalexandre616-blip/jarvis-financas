@@ -115,6 +115,7 @@
       case 'vozcorrigir': { const p = u.pendente; u.pendente = null; J.render(); const i = $('.chat .ask input'); if (i && p) { i.value = p.fala; i.focus(); } return; }
       case 'csv': J.baixarCSV(); return;
       case 'backup': D.config.ultimoBackup = J.HOJE; J.salvar(); J.baixar(`jarvis-backup-${J.HOJE}.json`, J.exportar(), 'application/json'); J.render(); J.toast('Backup exportado.'); return;
+      case 'fluxodias': u.fluxoDias = +b.getAttribute('data-d'); break;
       case 'notifon': J.notif.ativar(); return;
       case 'notifoff': J.notif.desativar(); return;
       case 'notiftest': J.notif.testar(); return;

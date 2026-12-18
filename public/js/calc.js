@@ -109,6 +109,7 @@
     J.porCategoria(k.desp).filter((r) => r.orc && r.uso >= 0.8 && r.uso <= 1).forEach((r) => out.push({ tipo: 'aviso', ic: 'target', t: `${r.c.nome} em ${Math.round(r.uso * 100)}% do orçamento`, d: `${J.fmt(r.total)} de ${J.fmt(r.orc)} · restam ${J.fmt(r.orc - r.total)}`, ir: 'planejamento' }));
     J.porCategoria(k.desp).filter((r) => r.orc && r.uso > 1).forEach((r) => out.push({ tipo: 'aviso', ic: 'target', t: `${r.c.nome} passou do orçamento`, d: `${J.fmt(r.total)} de ${J.fmt(r.orc)} (${J.fmt(r.total - r.orc)} a mais)`, ir: 'planejamento' }));
     J.dados.cartoes.forEach((c) => { const f = J.fatura(c, m); if (c.limite && f.uso >= 0.8) out.push({ tipo: 'aviso', ic: 'card', t: `${c.nome}: ${Math.round(f.uso * 100)}% do limite`, d: `Fatura de ${J.fmt(f.total)} para um limite de ${J.fmt(c.limite)}`, ir: 'cartoes' }); });
+    if (m === J.MES_ATUAL && J.fluxoProjetado) { const fx = J.fluxoProjetado(30); if (fx.negativo) out.push({ tipo: 'erro', ic: 'trend', t: `Dia ${J.dia(fx.negativo.data)} o saldo fica negativo`, d: `Projeção dos próximos 30 dias: ${J.fmt(fx.negativo.v)} (estimativa)`, ir: 'fluxo' }); }
     if (m === J.MES_ATUAL && J.backupAtrasado()) out.push({ tipo: 'aviso', ic: 'download', t: 'Faça o backup da semana', d: J.dados.config.ultimoBackup ? `Último em ${J.dia(J.dados.config.ultimoBackup)}. Os dados ficam só neste aparelho.` : 'Nenhum backup exportado ainda. Os dados ficam só neste aparelho.', ir: 'config' });
     k.parc.filter((p) => p.i === p.n).forEach((p) => out.push({ tipo: 'ok', ic: 'check', t: `Última parcela: ${p.desc}`, d: `A partir do mês que vem, ${J.fmt(p.valor)} a menos por mês`, ir: 'parcelamentos' }));
     return out;
@@ -143,5 +144,49 @@
     }
     if (k.aReceber > 0) out.push({ ic: 'clock', t: `Ainda faltam ${J.fmt(k.aReceber)} para receber`, d: 'Com isso entrando, o saldo do mês ficaria em ' + J.fmt(k.projetado) + ' (estimativa).' });
     return out;
+  };
+})(window.J);
+
+/* Fluxo de caixa projetado, dia a dia, de hoje até daqui a N dias (é uma estimativa).
+   Ponto de partida: saldo das contas cadastradas no fim do mês passado (se houver)
+   + o que já entrou neste mês até hoje − o que já foi pago neste mês.
+   Depois: receitas previstas entram na data delas; contas não pagas saem na data (as vencidas, hoje);
+   compras em cartão cadastrado saem no vencimento da fatura. Previsões já vencidas e não recebidas não entram. */
+(function (J) {
+  J.fluxoProjetado = (dias) => {
+    const D = J.dados, hoje = J.HOJE, fim = J.addDias(hoje, dias), m0 = J.MES_ATUAL;
+    const cartao = {}; D.cartoes.forEach((c) => { cartao[c.nome] = c; });
+    const temContas = D.contas.length > 0;
+    let inicio = temContas ? D.contas.reduce((a, c) => a + J.saldoConta(c, J.addMeses(m0, -1)), 0) : 0;
+    const k0 = J.doMes(m0);
+    k0.rec.forEach((r) => { if (r.data <= hoje) inicio += r.recebido; });
+    k0.desp.forEach((d) => { if (d.pago) inicio -= d.valor; });
+    inicio = J.r2(inicio);
+
+    const ev = [];
+    const ant = J.doMes(J.addMeses(m0, -1));
+    if (ant.rec.length) ant.pend.forEach((d) => ev.push({ data: hoje, desc: d.desc, valor: -d.valor, pag: d.pag, atrasada: true }));
+    for (let m = m0; m <= fim.slice(0, 7); m = J.addMeses(m, 1)) {
+      const k = J.doMes(m);
+      k.rec.forEach((r) => { if (r.data > hoje && r.data <= fim) ev.push({ data: r.data, desc: r.desc, valor: r.valor, pag: r.pag, entrada: true }); });
+      k.pend.forEach((d) => {
+        const c = cartao[d.pag];
+        let data = c ? J.fatura(c, m).venc : d.data;
+        const atrasada = data < hoje; if (atrasada) data = hoje;
+        if (data <= fim) ev.push({ data, desc: c ? `${d.desc} (fatura ${c.nome})` : d.desc, valor: -d.valor, pag: d.pag, atrasada });
+      });
+    }
+    ev.sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : b.valor - a.valor));
+
+    let saldo = inicio, menor = { v: inicio, data: hoje }, negativo = null, entradas = 0, saidas = 0;
+    const porDia = [];
+    ev.forEach((e) => {
+      saldo = J.r2(saldo + e.valor); e.saldo = saldo;
+      if (e.valor > 0) entradas += e.valor; else saidas -= e.valor;
+      let g = porDia[porDia.length - 1]; if (!g || g.data !== e.data) { g = { data: e.data, itens: [] }; porDia.push(g); }
+      g.itens.push(e); g.saldo = saldo;
+    });
+    porDia.forEach((g) => { if (g.saldo < menor.v) menor = { v: g.saldo, data: g.data }; if (g.saldo < 0 && !negativo) negativo = { v: g.saldo, data: g.data }; });
+    return { inicio, fim, dias, temContas, porDia, entradas: J.r2(entradas), saidas: J.r2(saidas), final: saldo, menor, negativo, atrasadas: ev.filter((e) => e.atrasada).length };
   };
 })(window.J);

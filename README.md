@@ -9,6 +9,7 @@ App de finanças pessoais responsivo, visual **Dark Fintech Premium** (com tema 
 - **Contas bancárias:** saldo por conta (saldo inicial + recebido − despesas pagas) e resumo por conta/banco.
 - **Cartões de crédito:** fatura do mês, uso do limite, marcar fatura como paga.
 - **Parcelamentos** e **Dívidas** (contas atrasadas com juros).
+- **Fluxo de caixa:** projeção dia a dia para 30, 60 ou 90 dias (estimativa), partindo do saldo das contas e do que já entrou e saiu no mês; receitas previstas entram na data, contas não pagas saem no vencimento (vencidas contam hoje) e compras em cartão cadastrado saem no vencimento da fatura. Avisa o dia em que o saldo fica negativo.
 - **Planejamento mensal:** orçamento por categoria, próximas contas, vencidas e faturas.
 - **Metas financeiras:** metas com aportes, simulador e opções de investimento.
 - **Relatórios:** ano mês a mês, categorias, fixos x variáveis x parcelas, comparação entre meses e exportação CSV.

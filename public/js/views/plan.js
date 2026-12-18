@@ -125,3 +125,49 @@
     J.baixar(`jarvis-${ano}.csv`, csv, 'text/csv;charset=utf-8');
   };
 })(window.J);
+
+/* ---- Fluxo de caixa projetado ---- */
+(function (J) {
+  const DIAS_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  const diaSem = (d) => DIAS_SEM[new Date(d + 'T12:00').getDay()];
+
+  /* Linha do saldo projetado; abaixo de zero fica vermelho */
+  J.linhaFluxo = (f) => {
+    const W = 560, H = 190, P = 20, total = Math.max(1, f.dias);
+    const pts = [{ i: 0, v: f.inicio, data: J.HOJE }].concat(f.porDia.map((g) => ({ i: J.diasAte(g.data), v: g.saldo, data: g.data })));
+    pts.push({ i: total, v: f.final, data: f.fim });
+    const vals = pts.map((p) => p.v), min = Math.min(0, ...vals), max = Math.max(1, ...vals);
+    const x = (i) => P + i / total * (W - 2 * P), y = (v) => H - P - (v - min) / (max - min || 1) * (H - 2 * P);
+    let d = `M${x(0).toFixed(1)} ${y(pts[0].v).toFixed(1)}`;
+    for (let k = 1; k < pts.length; k++) d += ` H${x(pts[k].i).toFixed(1)} V${y(pts[k].v).toFixed(1)}`;
+    const z = y(0).toFixed(1);
+    const dots = f.porDia.map((g) => `<path d="M${x(J.diasAte(g.data)).toFixed(1)} ${y(g.saldo).toFixed(1)}h.01" vector-effect="non-scaling-stroke" class="fx-pt${g.saldo < 0 ? ' neg' : ''}" data-tip="${J.esc(`${J.dia(g.data)}: saldo ${J.fmt(g.saldo)}`)}"/>`).join('');
+    const marcas = [0, Math.round(total / 3), Math.round(2 * total / 3), total].map((i) => `<span>${J.dia(J.addDias(J.HOJE, i))}</span>`).join('');
+    return `<div class="line fluxo-l"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Saldo projetado dia a dia">
+      <defs><clipPath id="fxAcima"><rect x="0" y="0" width="${W}" height="${z}"/></clipPath><clipPath id="fxAbaixo"><rect x="0" y="${z}" width="${W}" height="${H}"/></clipPath></defs>
+      <line x1="${P}" x2="${W - P}" y1="${z}" y2="${z}" class="zero"/>
+      <path d="${d}" class="ln" fill="none" clip-path="url(#fxAcima)"/><path d="${d}" class="ln ln-neg" fill="none" clip-path="url(#fxAbaixo)"/>${dots}</svg>
+      <div class="xl">${marcas}</div></div>`;
+  };
+
+  J.views.fluxo = () => {
+    const dias = J.ui.fluxoDias || 30, f = J.fluxoProjetado(dias);
+    const seg = `<div class="seg" role="group" aria-label="Horizonte">${[30, 60, 90].map((n) => `<button class="${n === dias ? 'on' : ''}" data-act="fluxodias" data-d="${n}" aria-pressed="${n === dias}">${n} dias</button>`).join('')}</div>`;
+    const partida = f.temContas ? `saldo das contas no fim de ${J.mesNome(J.addMeses(J.MES_ATUAL, -1)).toLowerCase()} + o que entrou e saiu em ${J.mesNome(J.MES_ATUAL).toLowerCase()} até hoje` : `só o que entrou e saiu em ${J.mesNome(J.MES_ATUAL).toLowerCase()} até hoje`;
+    const aviso = f.negativo
+      ? `<div class="fx-alert erro">${J.svg('alert', 20)}<div><b>Dia ${J.dia(f.negativo.data)} o saldo fica negativo</b><p>Pela projeção, chega a ${J.fmt(f.negativo.v)} nesse dia${f.menor.v < f.negativo.v ? `, e o ponto mais baixo é ${J.fmt(f.menor.v)} em ${J.dia(f.menor.data)}` : ''}. Vale adiar ou negociar alguma conta antes dessa data.</p></div></div>`
+      : `<div class="fx-alert ok">${J.svg('check', 20)}<div><b>O saldo fica positivo nos próximos ${dias} dias</b><p>O ponto mais baixo é ${J.fmt(f.menor.v)} em ${J.dia(f.menor.data)}.</p></div></div>`;
+    const kpis = `<div class="grid g4">
+      ${J.kpi('Ponto de partida', J.fmt(f.inicio), 'hoje', 'wallet', f.inicio >= 0 ? 'pos' : 'neg')}
+      ${J.kpi('Entradas previstas', J.fmt(f.entradas), `até ${J.dia(f.fim)}`, 'down', 'pos')}
+      ${J.kpi('Saídas previstas', J.fmt(f.saidas), f.atrasadas ? `inclui ${f.atrasadas} ${f.atrasadas === 1 ? 'vencida' : 'vencidas'} contadas hoje` : `até ${J.dia(f.fim)}`, 'up', 'neg')}
+      ${J.kpi('Saldo em ' + J.dia(f.fim), J.fmt(f.final), 'estimativa', 'trend', f.final >= 0 ? 'pos' : 'neg')}
+    </div>`;
+    const lista = f.porDia.length ? `<div class="fx-dias">${f.porDia.map((g) => `<div class="fx-dia"><header><b>${diaSem(g.data)}, ${J.dia(g.data)}</b>${J.diasAte(g.data) === 0 ? J.pill('hoje', 'neutro') : ''}<span class="num ${g.saldo < 0 ? 'v-out' : ''}">saldo ${J.fmt(g.saldo)}</span></header>
+        ${g.itens.map((e) => `<div class="fx-i"><span>${J.esc(e.desc)}${e.atrasada ? ' ' + J.pill('vencida', 'erro') : ''}<small>${J.esc(e.pag || '')}</small></span><b class="num ${e.valor > 0 ? 'v-in' : 'v-out'}">${e.valor > 0 ? '+' : '−'} ${J.fmt(Math.abs(e.valor))}</b></div>`).join('')}</div>`).join('')}</div>`
+      : J.vazioBox(`Nenhuma entrada ou conta prevista nos próximos ${dias} dias.`);
+    return `${aviso}${kpis}
+      ${J.secao(`Saldo projetado · próximos ${dias} dias <em class="est">estimativa</em>`, J.linhaFluxo(f) + `<p class="muted sm">Ponto de partida: ${partida}.${f.temContas ? '' : ' <button class="link" data-act="tab" data-tab="contas">Cadastre suas contas com o saldo</button> para a projeção partir do dinheiro que você tem de verdade.'} Previsões de receita que já passaram da data e não foram marcadas como recebidas ficam de fora. Compras em cartão cadastrado saem no vencimento da fatura.</p>`, seg)}
+      ${J.secao('Dia a dia', lista)}`;
+  };
+})(window.J);

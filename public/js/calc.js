@@ -190,3 +190,33 @@
     return { inicio, fim, dias, temContas, porDia, entradas: J.r2(entradas), saidas: J.r2(saidas), final: saldo, menor, negativo, atrasadas: ev.filter((e) => e.atrasada).length };
   };
 })(window.J);
+
+/* Reserva de emergência e simulador de quitação de dívidas */
+(function (J) {
+  /* Custo mensal de referência: gastos fixos ativos no mês atual (moradia, contas, assinaturas…) */
+  J.reserva = () => {
+    const D = J.dados, meses = +D.config.reservaMeses || 6, k = J.doMes(J.MES_ATUAL);
+    const custo = k.totFix, alvo = J.r2(custo * meses);
+    const meta = D.metas.find((g) => /reserva/i.test(g.nome)) || null, guardado = meta ? meta.guardado : 0;
+    return { meses, custo, alvo, meta, guardado, folego: custo ? guardado / custo : 0, fr: alvo ? guardado / alvo : 0 };
+  };
+
+  /* Simula mês a mês: juros sobre o saldo, mínimo em todas, o que sobra vai para a dívida-alvo.
+     avalanche = maior taxa primeiro; bola de neve = menor saldo primeiro. */
+  J.simularDividas = (lista, pgto, estrategia) => {
+    let ds = lista.map((d) => ({ id: d.id, desc: d.desc, saldo: J.r2(d.valor + (d.juros || 0)), taxa: (+d.taxa || 0) / 100, min: +d.minimo || 0, quitadaEm: 0 }));
+    const ordem = () => ds.filter((d) => d.saldo > 0.005).sort(estrategia === 'avalanche' ? (a, b) => b.taxa - a.taxa || a.saldo - b.saldo : (a, b) => a.saldo - b.saldo || b.taxa - a.taxa);
+    let mes = 0, juros = 0, pago = 0;
+    while (ordem().length && mes < 600) {
+      mes++;
+      ds.forEach((d) => { if (d.saldo > 0) { const j = J.r2(d.saldo * d.taxa); d.saldo = J.r2(d.saldo + j); juros += j; } });
+      let caixa = pgto;
+      ordem().forEach((d) => { const p = Math.min(d.min, d.saldo, caixa); d.saldo = J.r2(d.saldo - p); caixa -= p; pago += p; });
+      for (const d of ordem()) { if (caixa <= 0) break; const p = Math.min(d.saldo, caixa); d.saldo = J.r2(d.saldo - p); caixa -= p; pago += p; }
+      ds.forEach((d) => { if (d.saldo <= 0.005 && !d.quitadaEm) { d.saldo = 0; d.quitadaEm = mes; } });
+      if (caixa >= pgto - 0.005 && ordem().length) return { ok: false, motivo: 'pagamento' };
+    }
+    if (ordem().length) return { ok: false, motivo: 'juros' };
+    return { ok: true, meses: mes, juros: J.r2(juros), pago: J.r2(pago), ordem: ds.slice().sort((a, b) => a.quitadaEm - b.quitadaEm) };
+  };
+})(window.J);

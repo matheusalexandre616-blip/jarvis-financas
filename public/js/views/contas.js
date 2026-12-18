@@ -90,15 +90,40 @@
       ${J.campo('Vencimento original', `<input name="venc" type="date" value="${J.HOJE}">`)}
       ${J.campo('Valor (R$)', J.money('valor', null, true))}
       ${J.campo('Juros e multa (R$)', J.money('juros'))}
+      ${J.campo('Juros ao mês (%)', '<input name="taxa" inputmode="decimal" placeholder="Ex.: 12,5">')}
+      ${J.campo('Pagamento mínimo (R$)', J.money('minimo'))}
+      <p class="muted sm full">Taxa e mínimo são opcionais, mas sem a taxa o simulador não sabe qual dívida cresce mais rápido.</p>
       <div class="m-act"><button class="btn" type="submit">${J.svg('plus', 16, 2.2)} Adicionar dívida</button></div></form>`;
     const lista = D.atrasadas.length ? `<ul class="bills">${D.atrasadas.slice().sort((a, b) => a.pago - b.pago || (a.venc < b.venc ? -1 : 1)).map((a) => `<li class="${a.pago ? 'done' : ''}"><button class="check${a.pago ? ' on' : ''}" data-act="pago" data-kind="atr" data-id="${a.id}" aria-pressed="${a.pago}" aria-label="${a.pago ? 'Marcar como em aberto' : 'Marcar como quitada'}: ${J.esc(a.desc)}">${a.pago ? J.svg('check', 16, 2.6) : ''}</button>
-      <div><b>${J.esc(a.desc)}</b><small>${a.venc ? 'venceu ' + J.dia(a.venc) + '/' + a.venc.slice(0, 4) : 'sem data'} · ${J.fmt(a.valor)} + ${J.fmt(a.juros)} de juros</small></div>
-      ${a.pago ? J.pill('Quitada', 'ok') : J.pill('Em aberto', 'erro')}<b class="num">${J.fmt(a.valor + a.juros)}</b><span class="acts">${del('atrasadas', a.id, a.desc)}</span></li>`).join('')}</ul>` : J.vazioBox('Nenhuma dívida registrada.');
+      <div><b>${J.esc(a.desc)}</b><small>${a.venc ? 'venceu ' + J.dia(a.venc) + '/' + a.venc.slice(0, 4) : 'sem data'} · ${J.fmt(a.valor)} + ${J.fmt(a.juros)} de juros${a.taxa ? ` · ${J.pct(a.taxa)} a.m.` : ' · sem taxa'}${a.minimo ? ` · mín. ${J.fmt(a.minimo)}` : ''}</small></div>
+      ${a.pago ? J.pill('Quitada', 'ok') : J.pill('Em aberto', 'erro')}<b class="num">${J.fmt(a.valor + a.juros)}</b><span class="acts"><button class="icon-btn sm" data-act="editdiv" data-id="${a.id}" aria-label="Editar taxa e mínimo de ${J.esc(a.desc)}">${J.svg('edit', 16)}</button>${del('atrasadas', a.id, a.desc)}</span></li>`).join('')}</ul>` : J.vazioBox('Nenhuma dívida registrada.');
     return `<div class="grid g3">
         ${J.kpi('Total em aberto', J.fmt(total), `${abertas.length} ${abertas.length === 1 ? 'dívida' : 'dívidas'}`, 'alert', 'neg')}
         ${J.kpi('Só de juros e multa', J.fmt(juros), total ? `${J.pct(juros / total * 100)} do total` : 'nada em aberto', 'trend', 'gold')}
         ${J.kpi('Quitadas', `${D.atrasadas.length - abertas.length}`, 'marcadas como pagas', 'check', 'pos')}
       </div>
-      <div class="grid g2 g-side">${J.secao('Suas dívidas', lista)}${J.secao('Registrar dívida', form)}</div>`;
+      <div class="grid g2 g-side">${J.secao('Suas dívidas', lista)}${J.secao('Registrar dívida', form)}</div>
+      ${abertas.length ? J.secao('Simulador de quitação <em class="est">simulação</em>', J.simDividasForm(abertas) + `<div id="simdiv-r">${J.simDividasResultado()}</div>`) : ''}`;
+  };
+
+  /* Avalanche (maior juros primeiro) x bola de neve (menor dívida primeiro) */
+  J.ui.divPgto = J.ui.divPgto || '';
+  J.simDividasForm = (abertas) => {
+    const mins = J.r2(abertas.reduce((a, d) => a + (+d.minimo || 0), 0));
+    return `<form class="form" data-form="simdiv" autocomplete="off">${J.campo('Quanto você consegue pagar por mês, somando todas as dívidas (R$)', `<input name="pgto" inputmode="numeric" data-money placeholder="0,00" value="${J.ui.divPgto ? J.fmtNum(J.parse(J.ui.divPgto)) : ''}">`, 'full')}
+      ${mins ? `<p class="muted sm full">Soma dos pagamentos mínimos: ${J.fmt(mins)}.</p>` : ''}</form>`;
+  };
+  J.simDividasResultado = () => {
+    const abertas = J.dados.atrasadas.filter((a) => !a.pago), pgto = J.parse(J.ui.divPgto);
+    if (!pgto) return '<p class="muted">Informe quanto dá para pagar por mês para comparar as duas estratégias.</p>';
+    const av = J.simularDividas(abertas, pgto, 'avalanche'), bn = J.simularDividas(abertas, pgto, 'bola');
+    if (!av.ok) return `<div class="fx-alert erro">${J.svg('alert', 20)}<div><b>Com ${J.fmt(pgto)} por mês as dívidas não terminam</b><p>${av.motivo === 'pagamento' ? 'O valor não cobre os pagamentos mínimos.' : 'Os juros crescem mais rápido do que o pagamento. Aumente o valor mensal ou negocie as taxas.'}</p></div></div>`;
+    const anos = (m) => (m < 12 ? `${m} ${m === 1 ? 'mês' : 'meses'}` : `${Math.floor(m / 12)} ${m < 24 ? 'ano' : 'anos'}${m % 12 ? ` e ${m % 12} ${m % 12 === 1 ? 'mês' : 'meses'}` : ''}`);
+    const card = (r, nome, desc, melhor) => `<div class="box${melhor ? ' hl' : ''}"><span class="lbl">${nome}${melhor ? ' ' + J.pill('menos juros', 'ok') : ''}</span><p class="muted sm">${desc}</p>
+      <div class="mini-row"><span>Quitação</span><b>${anos(r.meses)}</b></div><div class="mini-row"><span>Juros pagos</span><b class="num v-out">${J.fmt(r.juros)}</b></div><div class="mini-row"><span>Total pago</span><b class="num">${J.fmt(r.pago)}</b></div>
+      <ol class="passos">${r.ordem.map((d) => `<li>${J.esc(d.desc)} <span class="muted">· quitada no mês ${d.quitadaEm}</span></li>`).join('')}</ol></div>`;
+    const eco = J.r2(bn.juros - av.juros), semTaxa = abertas.filter((d) => !d.taxa).length;
+    return `<div class="grid g2">${card(av, 'Avalanche', 'Paga primeiro a dívida com maior juros ao mês.', eco > 0)}${card(bn, 'Bola de neve', 'Paga primeiro a menor dívida, para ganhar ritmo.', eco < 0)}</div>
+      <p class="muted sm">${eco > 0 ? `A avalanche economiza ${J.fmt(eco)} em juros.` : eco < 0 ? `A bola de neve sai ${J.fmt(-eco)} mais barata neste caso.` : 'As duas estratégias custam o mesmo neste caso.'} ${semTaxa ? `${semTaxa} ${semTaxa === 1 ? 'dívida está' : 'dívidas estão'} sem taxa informada e ${semTaxa === 1 ? 'entra' : 'entram'} como 0% ao mês. ` : ''}Simulação com taxas fixas; não inclui novas multas.</p>`;
   };
 })(window.J);

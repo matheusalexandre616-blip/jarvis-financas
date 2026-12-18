@@ -79,7 +79,17 @@
       </form><div id="sim-r">${J.simResultado()}</div>
       <p class="muted sm"><em class="est">simulação</em> Taxas ilustrativas e fixas, antes de impostos. Não é recomendação de investimento.</p>`;
     const opcoes = `<div class="grid g3">${OPCOES.map((o) => `<article class="opt"><span class="cat-tag">${o.tipo}</span><h3>${o.nome}</h3><p>${o.desc}</p><div class="opt-m"><span>Risco <b>${o.risco}</b></span><span>Liquidez <b>${o.liq}</b></span></div></article>`).join('')}</div>`;
-    return `${metas}
+    const r = J.reserva();
+    const segM = `<div class="seg" role="group" aria-label="Meses de reserva">${[3, 6, 12].map((n) => `<button class="${n === r.meses ? 'on' : ''}" data-act="resmeses" data-v="${n}" aria-pressed="${n === r.meses}">${n} meses</button>`).join('')}</div>`;
+    const reserva = J.secao('Reserva de emergência', r.custo ? `<div class="grid g3 sim-r">
+        <div class="box"><span class="lbl">Gastos fixos por mês</span><b class="num">${J.fmt(r.custo)}</b></div>
+        <div class="box"><span class="lbl">Reserva ideal (${r.meses} meses)</span><b class="num gold">${J.fmt(r.alvo)}</b></div>
+        <div class="box hl"><span class="lbl">Fôlego hoje</span><b class="num ${r.folego >= r.meses ? 'v-in' : ''}">${r.meta ? (r.folego < 1 ? 'menos de 1 mês' : `${(Math.floor(r.folego * 10) / 10).toLocaleString('pt-BR')} ${r.folego < 2 ? 'mês' : 'meses'}`) : '—'}</b></div></div>
+      ${r.meta ? `${J.progresso(r.fr, r.fr >= 1 ? 'var(--pos)' : 'var(--gold)')}<p class="muted sm">${J.fmt(r.guardado)} guardados na meta "${J.esc(r.meta.nome)}" (${J.pct(Math.min(100, r.fr * 100))} da reserva ideal).${Math.abs(r.meta.alvo - r.alvo) > 0.5 ? ` O alvo da meta está em ${J.fmt(r.meta.alvo)}. <button class="link" data-act="rescriar">Atualizar para ${J.fmt(r.alvo)}</button>` : ''}</p>`
+        : `<p class="muted sm">Crie a meta para acompanhar quanto já guardou. Ela usa os aportes que você registrar.</p><div class="w-steps"><button class="btn sm" data-act="rescriar">${J.svg('plus', 16, 2.2)} Criar meta da reserva</button></div>`}
+      <p class="muted sm">Base: os gastos fixos de ${J.mesNome(J.MES_ATUAL).toLowerCase()}. Guarde em algo seguro e com resgate no mesmo dia, como Tesouro Selic ou CDB de liquidez diária.</p>`
+      : J.vazioBox('Cadastre seus gastos fixos para calcular a reserva ideal.'), segM);
+    return `${reserva}${metas}
       <div class="grid g2">${J.secao('Criar meta', form)}${J.secao('Simulador de investimento', sim, k.saldo > 0 ? `<span class="muted sm">Sobra de ${J.mesNome(k.m).toLowerCase()}: ${J.fmt(k.saldo)}</span>` : '')}</div>
       ${J.secao('Onde investir: opções', opcoes)}`;
   };

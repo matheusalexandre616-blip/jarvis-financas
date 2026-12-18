@@ -106,8 +106,10 @@
     J.proximasContas().slice(0, 6).forEach((d) => { const n = J.diasAte(d.data); out.push({ tipo: 'aviso', ic: 'clock', t: `${d.desc} ${n === 0 ? 'vence hoje' : n === 1 ? 'vence amanhã' : 'vence em ' + n + ' dias'}`, d: `${J.dia(d.data)} · ${J.fmt(d.valor)} · ${d.pag}`, ir: 'despesas' }); });
     const atr = J.dados.atrasadas.filter((x) => !x.pago);
     if (atr.length) out.push({ tipo: 'erro', ic: 'alert', t: `${atr.length} ${atr.length === 1 ? 'dívida em aberto' : 'dívidas em aberto'}`, d: `${J.fmt(atr.reduce((a, x) => a + x.valor + x.juros, 0))} com juros e multa`, ir: 'dividas' });
+    J.porCategoria(k.desp).filter((r) => r.orc && r.uso >= 0.8 && r.uso <= 1).forEach((r) => out.push({ tipo: 'aviso', ic: 'target', t: `${r.c.nome} em ${Math.round(r.uso * 100)}% do orçamento`, d: `${J.fmt(r.total)} de ${J.fmt(r.orc)} · restam ${J.fmt(r.orc - r.total)}`, ir: 'planejamento' }));
     J.porCategoria(k.desp).filter((r) => r.orc && r.uso > 1).forEach((r) => out.push({ tipo: 'aviso', ic: 'target', t: `${r.c.nome} passou do orçamento`, d: `${J.fmt(r.total)} de ${J.fmt(r.orc)} (${J.fmt(r.total - r.orc)} a mais)`, ir: 'planejamento' }));
     J.dados.cartoes.forEach((c) => { const f = J.fatura(c, m); if (c.limite && f.uso >= 0.8) out.push({ tipo: 'aviso', ic: 'card', t: `${c.nome}: ${Math.round(f.uso * 100)}% do limite`, d: `Fatura de ${J.fmt(f.total)} para um limite de ${J.fmt(c.limite)}`, ir: 'cartoes' }); });
+    if (m === J.MES_ATUAL && J.backupAtrasado()) out.push({ tipo: 'aviso', ic: 'download', t: 'Faça o backup da semana', d: J.dados.config.ultimoBackup ? `Último em ${J.dia(J.dados.config.ultimoBackup)}. Os dados ficam só neste aparelho.` : 'Nenhum backup exportado ainda. Os dados ficam só neste aparelho.', ir: 'config' });
     k.parc.filter((p) => p.i === p.n).forEach((p) => out.push({ tipo: 'ok', ic: 'check', t: `Última parcela: ${p.desc}`, d: `A partir do mês que vem, ${J.fmt(p.valor)} a menos por mês`, ir: 'parcelamentos' }));
     return out;
   };

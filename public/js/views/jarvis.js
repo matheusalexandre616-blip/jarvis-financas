@@ -104,9 +104,12 @@
         <label class="tgl"><input type="checkbox" data-act="ocultar" ${c.ocultar ? 'checked' : ''}><span>Ocultar valores na tela (modo discreto)</span></label>`)}
     </div>
     <div class="grid g2">
-      ${J.secao('Seus dados', `<p class="muted">Tudo fica salvo só neste navegador (${n} lançamentos, ${D.contas.length} contas, ${D.cartoes.length} cartões, ${D.metas.length} metas). Exporte um backup de vez em quando e importe em outro aparelho para continuar de onde parou.</p>
+      ${J.secao('Seus dados', `<p class="muted">Tudo fica salvo só neste navegador (${n} lançamentos, ${D.contas.length} contas, ${D.cartoes.length} cartões, ${D.metas.length} metas). Exporte um backup de vez em quando e importe em outro aparelho para continuar de onde parou.${D.config.ultimoBackup ? ` Último backup: ${J.dia(D.config.ultimoBackup)}.` : ' Nenhum backup exportado ainda.'}</p>
         <div class="w-steps"><button class="btn" data-act="backup">${J.svg('download', 18)} Exportar backup</button><button class="btn ghost" data-act="importar">${J.svg('upload', 18)} Importar backup</button><button class="btn ghost" data-act="csv">${J.svg('chart', 18)} Planilha do ano (CSV)</button></div>
         <input type="file" id="arquivo" accept=".json,application/json" hidden>`)}
+      ${J.secao('Notificações no celular', J.notif.painel())}
+    </div>
+    <div class="grid g2">
       ${J.secao('Zona de cuidado', `<p class="muted">Apagar tudo remove os lançamentos deste navegador. Exporte um backup antes.</p><div class="w-steps"><button class="btn danger" data-act="zerar">${J.svg('trash', 18)} Apagar todos os dados</button>${copia ? `<button class="btn ghost" data-act="restaurar">Voltar à cópia anterior à versão 4</button>` : ''}</div>`)}
     </div>`;
   };

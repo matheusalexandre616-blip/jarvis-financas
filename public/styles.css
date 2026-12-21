@@ -472,3 +472,8 @@ td.acts { display: table-cell; }
   .g4 { grid-template-columns: minmax(0, 1fr); }
   .hero-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Notificações (Configurações) */
+.notif-op { display: grid; gap: 12px; margin: 12px 0; }
+.notif-op .fld { max-width: 260px; }
+.passos { margin: 8px 0 10px 20px; display: grid; gap: 6px; color: var(--tx2); font-size: 14px; }

@@ -35,6 +35,7 @@ window.J = window.J || {};
   J.dataNoMes = (m, dia) => `${m}-${pad(Math.min(Math.max(1, dia), J.diasNoMes(m)))}`;
   J.dataPadrao = (m) => (m === J.MES_ATUAL ? J.HOJE : J.dataNoMes(m, 1));
   J.dia = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+  J.addDias = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
   J.diasAte = (d) => Math.round((new Date(d + 'T12:00') - new Date(J.HOJE + 'T12:00')) / 864e5);
   J.dataExtenso = () => { const d = new Date(); return `${J.DIAS_SEMANA[d.getDay()]}, ${d.getDate()} de ${J.MESES[d.getMonth()].toLowerCase()} de ${d.getFullYear()}`; };
 

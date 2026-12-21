@@ -114,7 +114,11 @@
       case 'vozcancel': J.vozCancelar(); break;
       case 'vozcorrigir': { const p = u.pendente; u.pendente = null; J.render(); const i = $('.chat .ask input'); if (i && p) { i.value = p.fala; i.focus(); } return; }
       case 'csv': J.baixarCSV(); return;
-      case 'backup': J.baixar(`jarvis-backup-${J.HOJE}.json`, J.exportar(), 'application/json'); J.toast('Backup exportado.'); return;
+      case 'backup': D.config.ultimoBackup = J.HOJE; J.salvar(); J.baixar(`jarvis-backup-${J.HOJE}.json`, J.exportar(), 'application/json'); J.render(); J.toast('Backup exportado.'); return;
+      case 'notifon': J.notif.ativar(); return;
+      case 'notifoff': J.notif.desativar(); return;
+      case 'notiftest': J.notif.testar(); return;
+      case 'notifopt': { const c = J.notif.cfg(), k = b.getAttribute('data-k'); c[k] = !c[k]; J.salvar(); break; }
       case 'importar': { const f = $('#arquivo'); if (f) f.click(); return; }
       case 'zerar':
         if (!confirm('Apagar TODOS os dados deste navegador? Exporte um backup antes se quiser guardar.')) return;
@@ -226,6 +230,7 @@
       };
       leitor.readAsText(arq); return;
     }
+    if (el.getAttribute('data-notif') === 'dias') { J.notif.cfg().dias = +el.value; J.salvar(); return; }
     const pk = el.getAttribute('data-pend'); if (pk && u.pendente) { u.pendente[pk] = pk === 'data' ? (/^\d{4}-\d{2}-\d{2}$/.test(el.value) ? el.value : null) : el.value; if (pk === 'pag') J.render(); return; }
     const k = el.getAttribute('data-filtro'); if (k) { u.filtro[k] = el.value; u.filtro.pag = 1; J.render(); }
   });
@@ -250,5 +255,7 @@
     } catch (er) { setTimeout(() => J.toast('Não consegui ler os dados deste link.'), 300); }
   };
   importarDoLink();
+  J.notif.lerHash();
   J.render();
+  J.notif.iniciar();
 })(window.J);

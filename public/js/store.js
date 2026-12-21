@@ -8,7 +8,7 @@
     receitas: [], despesas: [], fixas: [], parcelas: [], atrasadas: [],
     pagos: {}, recebidos: {},
     contas: [], cartoes: [], metas: [],
-    config: { nome: '', tema: 'escuro', ocultar: false, orc: {} },
+    config: { nome: '', tema: 'escuro', ocultar: false, orc: {}, ultimoBackup: '' },
     versao: 4, nextId: 1
   });
 
@@ -48,6 +48,12 @@
     if (d && d.app === 'jarvis-financas' && d.dados) d = d.dados;
     if (!d || !Array.isArray(d.receitas) || !Array.isArray(d.despesas) || !Array.isArray(d.fixas)) throw new Error('formato');
     return J.normalizar(d);
+  };
+
+  /* Lembrete de backup: nunca exportou, ou o último tem mais de 7 dias (só quando há dados) */
+  J.backupAtrasado = () => {
+    const D = J.dados, tem = D.receitas.length + D.despesas.length + D.fixas.length + D.parcelas.length + D.atrasadas.length > 0;
+    return tem && (!D.config.ultimoBackup || J.diasAte(D.config.ultimoBackup) <= -7);
   };
 
   J.dados = J.carregar();

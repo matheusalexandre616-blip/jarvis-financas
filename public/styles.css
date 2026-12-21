@@ -477,3 +477,21 @@ td.acts { display: table-cell; }
 .notif-op { display: grid; gap: 12px; margin: 12px 0; }
 .notif-op .fld { max-width: 260px; }
 .passos { margin: 8px 0 10px 20px; display: grid; gap: 6px; color: var(--tx2); font-size: 14px; }
+
+/* Fluxo de caixa projetado */
+.fx-alert { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--s1); }
+.fx-alert p { margin: 4px 0 0; color: var(--tx2); font-size: 14px; }
+.fx-alert.erro { border-color: color-mix(in srgb, var(--neg) 45%, transparent); background: var(--negSoft); }
+.fx-alert.erro > svg { color: var(--negTx); flex: none; }
+.fx-alert.ok > svg { color: var(--posTx); flex: none; }
+.fluxo-l .ln-neg { stroke: var(--neg); }
+.fluxo-l .fx-pt { stroke: var(--pos); stroke-width: 10; stroke-linecap: round; cursor: pointer; }
+.fluxo-l .fx-pt.neg { stroke: var(--neg); }
+.fluxo-l .ln { vector-effect: non-scaling-stroke; }
+.fx-dias { display: flex; flex-direction: column; gap: 14px; }
+.fx-dia header { display: flex; align-items: center; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.fx-dia header .num { margin-left: auto; color: var(--tx2); font-size: 13px; }
+.fx-i { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0 0; font-size: 14px; }
+.fx-i span { min-width: 0; }
+.fx-i small { display: block; color: var(--mut); font-size: 12.5px; }
+.fx-i b { white-space: nowrap; font-weight: 600; }

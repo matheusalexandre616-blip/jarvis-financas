@@ -26,6 +26,10 @@
       campos = J.campo('Descrição', `<input name="desc" required value="${J.esc(f.desc)}">`, 'full') + J.campo('Valor mensal (R$)', J.money('valor', String(f.valor).replace('.', ','), true)) +
         J.campo('Dia do vencimento', `<input name="dia" type="number" min="1" max="31" value="${f.dia}">`) + J.campo('Conta ou cartão', J.selConta('pag', f.pag)) +
         (f.kind === 'desp' ? J.campo('Categoria', `<select name="cat">${J.opts(J.CATS, f.cat)}</select>`) : '') + '<p class="muted sm full">A mudança vale para todos os meses deste gasto.</p>';
+    } else if (md.edit === 'divida') {
+      const a = J.porId(D.atrasadas, md.id); if (!a) return '';
+      titulo = 'Juros e mínimo';
+      campos = `<p class="muted full">${J.esc(a.desc)} · ${J.fmt(a.valor + a.juros)}</p>` + J.campo('Juros ao mês (%)', `<input name="taxa" inputmode="decimal" value="${a.taxa ? String(a.taxa).replace('.', ',') : ''}" placeholder="Ex.: 12,5">`) + J.campo('Pagamento mínimo (R$)', J.money('minimo', a.minimo ? String(a.minimo).replace('.', ',') : ''));
     } else if (md.edit === 'aporte') {
       const g = J.porId(D.metas, md.id); if (!g) return '';
       titulo = 'Registrar aporte';
@@ -78,6 +82,9 @@
       case 'receber': u.modal = { edit: 'receber', id, fixa: b.getAttribute('data-fixa') === '1' }; break;
       case 'editfix': u.modal = { edit: 'editfix', id }; break;
       case 'aporte': u.modal = { edit: 'aporte', id }; break;
+      case 'editdiv': u.modal = { edit: 'divida', id }; break;
+      case 'resmeses': D.config.reservaMeses = +b.getAttribute('data-v'); J.salvar(); break;
+      case 'rescriar': { const r = J.reserva(); if (r.meta) { r.meta.alvo = r.alvo; mudou('Alvo da reserva atualizado.'); } else { D.metas.push({ id: J.novoId(), nome: 'Reserva de emergência', alvo: r.alvo, guardado: 0, prazo: '' }); mudou('Meta da reserva criada.'); } return; }
       case 'pago': {
         const kind = b.getAttribute('data-kind'), m = b.getAttribute('data-m') || u.mes;
         if (kind === 'var') { const d = J.porId(D.despesas, id); if (d) d.pago = d.pago === false; }
@@ -115,6 +122,7 @@
       case 'vozcorrigir': { const p = u.pendente; u.pendente = null; J.render(); const i = $('.chat .ask input'); if (i && p) { i.value = p.fala; i.focus(); } return; }
       case 'csv': J.baixarCSV(); return;
       case 'backup': D.config.ultimoBackup = J.HOJE; J.salvar(); J.baixar(`jarvis-backup-${J.HOJE}.json`, J.exportar(), 'application/json'); J.render(); J.toast('Backup exportado.'); return;
+      case 'fluxodias': u.fluxoDias = +b.getAttribute('data-d'); break;
       case 'notifon': J.notif.ativar(); return;
       case 'notifoff': J.notif.desativar(); return;
       case 'notiftest': J.notif.testar(); return;
@@ -142,7 +150,7 @@
     const f = e.target, tipo = f.getAttribute('data-form'); if (!tipo) return;
     e.preventDefault();
     const fd = new FormData(f), g = (n) => String(fd.get(n) == null ? '' : fd.get(n)).trim(), D = J.dados;
-    if (tipo === 'sim') return;
+    if (tipo === 'sim' || tipo === 'simdiv') return;
     if (tipo === 'chat' || tipo === 'ask') { J.conversar(g('q')); if (tipo === 'ask') { ir('jarvis'); return; } J.render(); const i = $('.chat input'); if (i && window.matchMedia('(min-width: 761px)').matches) i.focus(); return; }
     if (tipo === 'novo') {
       const t = f.getAttribute('data-tipo'), desc = g('desc'), valor = J.parse(g('valor')), pag = g('pag');
@@ -179,6 +187,8 @@
         const fx = J.porId(D.fixas, md.id); if (!fx) return;
         if (v <= 0 || !g('desc')) { J.toast('Informe a descrição e um valor maior que zero.'); return; }
         fx.desc = g('desc'); fx.valor = v; fx.dia = dia(g('dia'), fx.dia); fx.pag = g('pag'); if (fx.kind === 'desp') fx.cat = g('cat');
+      } else if (md.edit === 'divida') {
+        const a = J.porId(D.atrasadas, md.id); if (a) { a.taxa = Math.max(0, J.parse(g('taxa'))); a.minimo = Math.max(0, J.parse(g('minimo'))); }
       } else if (md.edit === 'aporte') {
         const m = J.porId(D.metas, md.id); if (m) m.guardado = J.r2(Math.max(0, m.guardado + v));
       }
@@ -196,7 +206,7 @@
     }
     if (tipo === 'divida') {
       const desc = g('desc'), valor = J.parse(g('valor')); if (!desc || valor <= 0) { J.toast('Preencha a descrição e o valor.'); return; }
-      D.atrasadas.push({ id: J.novoId(), desc, venc: g('venc'), valor, juros: J.parse(g('juros')), pago: false }); mudou('Dívida registrada.'); return;
+      D.atrasadas.push({ id: J.novoId(), desc, venc: g('venc'), valor, juros: J.parse(g('juros')), taxa: J.parse(g('taxa')), minimo: J.parse(g('minimo')), pago: false }); mudou('Dívida registrada.'); return;
     }
     if (tipo === 'meta') {
       const nome = g('nome'), alvo = J.parse(g('alvo')); if (!nome || alvo <= 0) { J.toast('Dê um nome e um valor alvo.'); return; }
@@ -214,6 +224,7 @@
     const el = e.target;
     if (el.hasAttribute && el.hasAttribute('data-money')) { el.value = J.mascara(el.value); try { el.setSelectionRange(el.value.length, el.value.length); } catch (er) { /* ignora */ } }
     if (el.getAttribute('data-input') === 'q') { u.filtro.q = el.value; u.filtro.pag = 1; const t = $('#tabela-lanc'); if (t) t.innerHTML = J.tabelaLanc(); return; }
+    if (el.form && el.form.getAttribute('data-form') === 'simdiv') { J.ui.divPgto = el.value; const r = $('#simdiv-r'); if (r) r.innerHTML = J.simDividasResultado(); return; }
     if (el.form && el.form.getAttribute('data-form') === 'sim') { const fd = new FormData(el.form); u.sim = { aporte: fd.get('aporte'), anos: fd.get('anos'), perfil: fd.get('perfil') }; const r = $('#sim-r'); if (r) r.innerHTML = J.simResultado(); }
   });
   document.addEventListener('change', (e) => {

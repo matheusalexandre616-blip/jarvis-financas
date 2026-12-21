@@ -83,8 +83,8 @@
     }
 
     if (c.saldo) {
-      const k = J.doMes(J.MES_ATUAL);
-      if (k.rec.length && k.projetado < 0) out.push({ chave: `saldo:${J.MES_ATUAL}`, titulo: 'O mês vai fechar no vermelho', corpo: `Pelos seus lançamentos, ${J.mesNome(J.MES_ATUAL).toLowerCase()} termina negativo${J.dados.config.ocultar ? '' : ` em ${J.fmtReal(Math.abs(k.projetado))}`} (estimativa).`, ir: 'visao' });
+      const fx = J.fluxoProjetado(30);
+      if (fx.negativo) out.push({ chave: `fluxo:${fx.negativo.data}`, titulo: `Dia ${J.dia(fx.negativo.data)} o saldo fica negativo`, corpo: `Pela projeção dos próximos 30 dias${J.dados.config.ocultar ? '' : `, chega a ${J.fmtReal(fx.negativo.v)}`} (estimativa). Veja o fluxo de caixa no Jarvis.`, ir: 'fluxo' });
     }
 
     if (c.backup && J.backupAtrasado()) {
@@ -143,7 +143,7 @@
     if (s === 'sem-suporte') return '<p class="muted">Este navegador não oferece notificações. No iPhone, use o Safari e instale o Jarvis na Tela de Início; no Android ou computador, use Chrome, Edge ou Firefox.</p>';
     if (p === 'denied') return '<p class="muted">As notificações foram bloqueadas para o Jarvis. No iPhone: Ajustes &gt; Notificações &gt; Jarvis &gt; Permitir Notificações. No computador, libere nas permissões do site (cadeado ao lado do endereço).</p>';
     if (p !== 'granted' || !c.ativo) {
-      return `<p class="muted">Receba avisos de contas vencendo, orçamento chegando no limite, mês fechando no vermelho e lembrete de backup.</p>
+      return `<p class="muted">Receba avisos de contas vencendo, orçamento chegando no limite, dia em que o saldo fica negativo e lembrete de backup.</p>
         <div class="w-steps"><button class="btn" data-act="notifon">${J.svg('bell', 18)} Ativar notificações</button></div>${nota}`;
     }
     const tg = (k, txt) => `<label class="tgl"><input type="checkbox" data-act="notifopt" data-k="${k}" ${c[k] ? 'checked' : ''}><span>${txt}</span></label>`;
@@ -153,7 +153,7 @@
         ${tg('venc', 'Contas a vencer e vencidas')}
         <label class="fld"><span>Avisar vencimentos</span><select data-notif="dias">${dias.map((d) => `<option value="${d[0]}"${+c.dias === d[0] ? ' selected' : ''}>${d[1]}</option>`).join('')}</select></label>
         ${tg('orc', 'Orçamento da categoria a 80% e estourado')}
-        ${tg('saldo', 'Mês fechando no vermelho (estimativa)')}
+        ${tg('saldo', 'Saldo ficando negativo nos próximos 30 dias (estimativa)')}
         ${tg('backup', 'Lembrete semanal de backup')}
       </div>
       <div class="w-steps"><button class="btn ghost" data-act="notiftest">${J.svg('bell', 18)} Enviar um teste</button><button class="btn ghost" data-act="notifoff">Desligar</button></div>${nota}`;

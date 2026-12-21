@@ -7,7 +7,7 @@
   J.SECOES = [
     { grupo: 'Geral', itens: [['visao', 'Visão geral', 'home'], ['lancamentos', 'Lançamentos', 'list'], ['receitas', 'Receitas', 'down'], ['despesas', 'Despesas', 'up']] },
     { grupo: 'Patrimônio', itens: [['contas', 'Contas bancárias', 'bank'], ['cartoes', 'Cartões de crédito', 'card'], ['parcelamentos', 'Parcelamentos', 'layers'], ['dividas', 'Dívidas', 'alert']] },
-    { grupo: 'Planejar', itens: [['planejamento', 'Planejamento mensal', 'calendar'], ['metas', 'Metas financeiras', 'target'], ['relatorios', 'Relatórios', 'chart']] },
+    { grupo: 'Planejar', itens: [['planejamento', 'Planejamento mensal', 'calendar'], ['fluxo', 'Fluxo de caixa', 'trend'], ['metas', 'Metas financeiras', 'target'], ['relatorios', 'Relatórios', 'chart']] },
     { grupo: 'Jarvis', itens: [['jarvis', 'Assistente Jarvis IA', 'spark'], ['config', 'Configurações', 'gear']] }
   ];
   J.TITULO = {}; J.SECOES.forEach((g) => g.itens.forEach((i) => { J.TITULO[i[0]] = i[1]; }));

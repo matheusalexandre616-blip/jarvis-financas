@@ -24,11 +24,22 @@ App de finanças pessoais responsivo, visual **Dark Fintech Premium** (com tema 
 
 Regra de cálculo: saldo do mês = recebido − (fixos + variáveis + parcelas). Nada é inventado: sem lançamentos, o app mostra estados vazios. Estimativas e simulações são sempre sinalizadas.
 
+## Conta, nuvem e avisos às 10h
+- **Banco online (Supabase, São Paulo):** com login (e-mail e senha), os dados ficam no aparelho e numa cópia na conta (`cofres`, um JSON por usuário, protegido por RLS: cada um só lê os próprios dados). Cada mudança sincroniza em 2 segundos; ao abrir o app em outro aparelho, os dados vêm da conta. Conflitos perguntam qual versão manter.
+- **Avisos com o app fechado (Web Push):** o app calcula a agenda dos próximos 45 dias (contas e faturas que vencem: aviso às 10h de Brasília no dia, opcionalmente dias antes, e no dia seguinte se não foi marcada como paga; contas vencidas; véspera do saldo negativo) e manda para `lembretes`. A função `supabase/functions/enviar-lembretes`, chamada a cada 10 minutos pelo `pg_cron`, envia o que chegou na hora. Marcou como paga, a agenda é refeita e o aviso some.
+- Esquema do banco: `supabase/migrations/20261226_jarvis_inicial.sql`. A chave privada VAPID fica só no servidor (`segredo.ts`, fora do repositório).
+
+## Analista financeiro
+No Assistente Jarvis, o **raio-X do mês**: quanto dá para gastar por dia até o fim do mês, regra 50/30/20 com o seu real, parcelas sobre a renda, dívidas em aberto, ritmo de cada categoria contra o limite (estimativa) e recomendações em ordem de prioridade. No chat: "quanto posso gastar por dia?" e "raio-x do mês".
+
+## Testes
+`npm test` roda os testes dos cálculos (`tests/calculos.test.js`): mês, parcelas, saldo de conta, fatura, fluxo projetado, simulador de dívidas, reserva, analista e agenda de avisos. Rodam também no GitHub Actions a cada push.
+
 ## Dados
-Ficam só no navegador (localStorage, chave `jarvis-financas-v2`). Ao atualizar para a versão 4 uma cópia dos dados antigos é guardada automaticamente. Use Configurações > Exportar/Importar backup. **Dados reais nunca vão para este repositório.**
+Ficam no navegador (localStorage, chave `jarvis-financas-v2`) e, com login, também na conta. Ao atualizar para a versão 4 uma cópia dos dados antigos é guardada automaticamente. Use Configurações > Exportar/Importar backup. **Dados reais nunca vão para este repositório.**
 
 ## Código
-`public/js/`: `util.js` (formatos, ícones), `store.js` (armazenamento e backup), `calc.js` (cálculos), `charts.js` (gráficos SVG), `ui.js` (estrutura e navegação), `views/*.js` (telas), `voz.js` (entende comandos de lançamento e o microfone), `app.js` (eventos).
+`public/js/`: `util.js` (formatos, ícones), `store.js` (armazenamento e backup), `calc.js` (cálculos), `charts.js` (gráficos SVG), `ui.js` (estrutura e navegação), `views/*.js` (telas), `voz.js` (entende comandos de lançamento e o microfone), `analista.js` (raio-X e recomendações), `notif.js` (notificações e agenda de avisos), `nuvem.js` (login, sincronização e Web Push), `app.js` (eventos).
 
 ## Rodar localmente
 Abra `public/index.html` no navegador, ou rode `npx serve public`.

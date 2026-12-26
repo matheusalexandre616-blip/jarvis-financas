@@ -53,6 +53,7 @@
   /* Lembrete de backup: nunca exportou, ou o último tem mais de 7 dias (só quando há dados) */
   J.backupAtrasado = () => {
     const D = J.dados, tem = D.receitas.length + D.despesas.length + D.fixas.length + D.parcelas.length + D.atrasadas.length > 0;
+    if (J.nuvem && J.nuvem.logado() && J.nuvem.ultimaSinc() && Date.now() - Date.parse(J.nuvem.ultimaSinc()) < 7 * 864e5) return false; /* backup automático na nuvem em dia */
     return tem && (!D.config.ultimoBackup || J.diasAte(D.config.ultimoBackup) <= -7);
   };
 

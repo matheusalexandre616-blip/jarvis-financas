@@ -21,6 +21,7 @@
     if (it) return J.lancar(it);
     if (/^\s*(jarvis\s*)?(adicion|lan[cç]|registr|anot|inclu)/.test(t) || /(gastei|paguei|comprei|recebi|ganhei)\s/.test(t) && !/quanto/.test(t)) return 'Não entendi o valor. Tente assim: "adicionar gasto, 30 reais delivery alimentação" ou "recebi 500 de freela".';
     if (!k.temDados && !/ajuda|o que voc/.test(t)) return `Ainda não há lançamentos em ${mes}. Comece pelo botão + ou me diga, por exemplo, "recebi 3000 de salário".`;
+    const an = J.responderAnalista && J.responderAnalista(t); if (an) return an;
     if (/compar|m[eê]s passado|anterior|subiu|aumentou|caiu|diminuiu/.test(t)) {
       if (!ant.temDados) return `Não há lançamentos em ${J.mesNome(ant.m).toLowerCase()} para comparar.`;
       const c = J.compararCategorias(k, ant).filter((x) => x.dif !== 0).slice(0, 4);
@@ -59,7 +60,7 @@
     if (catQ) { const lc = k.desp.filter((x) => x.cat === catQ.id), o = J.orcamento(catQ.id); return `Com ${catQ.nome.toLowerCase()} foram ${J.fmt(J.soma(lc))} em ${mes}, em ${lc.length} lançamentos.` + (o ? ` O orçamento é ${J.fmt(o)}.` : ''); }
     if (/mais|maior|onde|categoria/.test(t)) { const top = J.porCategoria(k.desp).slice(0, 3); return top.length ? `Onde mais vai seu dinheiro em ${mes}:\n` + top.map((x, i) => `${i + 1}. ${x.c.nome}: ${J.fmt(x.total)} (${J.pct(x.pct)})`).join('\n') : 'Ainda não há despesas neste mês.'; }
     if (/invest|aplicar|guardar|render/.test(t)) return `A sobra de ${mes} é ${J.fmt(Math.max(0, k.saldo))}. Uma divisão comum é começar pela reserva de emergência e só depois renda fixa e variável. Veja as opções e o simulador em Metas financeiras.`;
-    return 'Posso lançar gastos e receitas e responder sobre os seus lançamentos. Experimente (digitando ou pelo microfone):\n• "adicionar gasto, 30 reais delivery alimentação"\n• "adicionar receita 10,00"\n• "gastei 45 no mercado"\n• "recebi 500 de freela"\n• "quanto sobrou?"\n• "compare com o mês passado"\n• "o que falta pagar?"\n• "posso gastar 300?"';
+    return 'Posso lançar gastos e receitas e responder sobre os seus lançamentos. Experimente (digitando ou pelo microfone):\n• "adicionar gasto, 30 reais delivery alimentação"\n• "adicionar receita 10,00"\n• "gastei 45 no mercado"\n• "recebi 500 de freela"\n• "quanto sobrou?"\n• "compare com o mês passado"\n• "o que falta pagar?"\n• "posso gastar 300?"\n• "quanto posso gastar por dia?"\n• "raio-x do mês"';
   };
 
   J.conversar = (q) => {
@@ -75,7 +76,7 @@
     const m = J.ui.mes, ins = J.insights(m), al = J.alertas(m);
     const msgs = (J.ui.chat.length ? J.ui.chat : [{ me: false, txt: `Olá${J.dados.config.nome ? ', ' + J.dados.config.nome.split(' ')[0] : ''}! Eu leio só os seus lançamentos: não invento números, e o que for estimativa eu aviso. Pergunte algo ou me conte um gasto.` }])
       .map((c) => `<div class="bub${c.me ? ' me' : ''}">${c.voz ? `<span class="bub-voz" title="Falado">${J.svg('mic', 14, 2)}</span>` : ''}${J.esc(c.txt).replace(/\n/g, '<br>')}</div>`).join('') + J.cartaoPendente();
-    const sugs = ['Quanto sobrou?', 'Compare com o mês passado', 'O que falta pagar?', 'Onde gastei mais?', 'Posso gastar 300?', 'Minhas dívidas'];
+    const sugs = ['Quanto posso gastar por dia?', 'Raio-X do mês', 'Quanto sobrou?', 'Compare com o mês passado', 'O que falta pagar?', 'Onde gastei mais?', 'Posso gastar 300?', 'Minhas dívidas'];
     return `<div class="grid g2 g-side jv">
       <section class="card chat"><header class="card-h"><h2><span class="ai-dot"></span>Converse com o Jarvis</h2><span class="muted sm">${J.nomeMes(m)}</span></header>
         <div class="msgs" id="msgs" aria-live="polite">${msgs}</div>
@@ -90,7 +91,8 @@
       <div class="stack">
         ${J.secao('Leitura do mês', ins.length ? `<ul class="ins">${ins.map((i) => `<li><span class="ins-ic">${J.svg(i.ic, 16)}</span><div><b>${J.esc(i.t)}</b><p>${J.esc(i.d)}</p></div></li>`).join('')}</ul>` : J.vazioBox('Lance movimentações para o Jarvis analisar.'))}
         ${J.secao('Alertas', al.length ? al.map((a) => `<button class="notif-i ${a.tipo}" data-act="tab" data-tab="${a.ir}"><span class="ni-ic">${J.svg(a.ic, 16)}</span><span><b>${J.esc(a.t)}</b><small>${J.esc(a.d)}</small></span></button>`).join('') : '<p class="muted pad-s">Nada pedindo atenção agora.</p>')}
-      </div></div>`;
+      </div></div>
+      ${J.secao(`Raio-X do analista · ${J.nomeMes(m)}`, J.raioX(m))}`;
   };
 
   /* ---- Configurações ---- */
@@ -104,12 +106,13 @@
         <label class="tgl"><input type="checkbox" data-act="ocultar" ${c.ocultar ? 'checked' : ''}><span>Ocultar valores na tela (modo discreto)</span></label>`)}
     </div>
     <div class="grid g2">
-      ${J.secao('Seus dados', `<p class="muted">Tudo fica salvo só neste navegador (${n} lançamentos, ${D.contas.length} contas, ${D.cartoes.length} cartões, ${D.metas.length} metas). Exporte um backup de vez em quando e importe em outro aparelho para continuar de onde parou.${D.config.ultimoBackup ? ` Último backup: ${J.dia(D.config.ultimoBackup)}.` : ' Nenhum backup exportado ainda.'}</p>
-        <div class="w-steps"><button class="btn" data-act="backup">${J.svg('download', 18)} Exportar backup</button><button class="btn ghost" data-act="importar">${J.svg('upload', 18)} Importar backup</button><button class="btn ghost" data-act="csv">${J.svg('chart', 18)} Planilha do ano (CSV)</button></div>
-        <input type="file" id="arquivo" accept=".json,application/json" hidden>`)}
+      ${J.secao('Conta e nuvem', J.nuvem.painel())}
       ${J.secao('Notificações no celular', J.notif.painel())}
     </div>
     <div class="grid g2">
+      ${J.secao('Seus dados', `<p class="muted">${J.nuvem.logado() ? 'Tudo fica salvo neste aparelho e na sua conta na nuvem' : 'Tudo fica salvo só neste navegador'} (${n} lançamentos, ${D.contas.length} contas, ${D.cartoes.length} cartões, ${D.metas.length} metas). Exporte um backup de vez em quando e importe em outro aparelho para continuar de onde parou.${D.config.ultimoBackup ? ` Último backup: ${J.dia(D.config.ultimoBackup)}.` : ' Nenhum backup exportado ainda.'}</p>
+        <div class="w-steps"><button class="btn" data-act="backup">${J.svg('download', 18)} Exportar backup</button><button class="btn ghost" data-act="importar">${J.svg('upload', 18)} Importar backup</button><button class="btn ghost" data-act="csv">${J.svg('chart', 18)} Planilha do ano (CSV)</button></div>
+        <input type="file" id="arquivo" accept=".json,application/json" hidden>`)}
       ${J.secao('Zona de cuidado', `<p class="muted">Apagar tudo remove os lançamentos deste navegador. Exporte um backup antes.</p><div class="w-steps"><button class="btn danger" data-act="zerar">${J.svg('trash', 18)} Apagar todos os dados</button>${copia ? `<button class="btn ghost" data-act="restaurar">Voltar à cópia anterior à versão 4</button>` : ''}</div>`)}
     </div>`;
   };

@@ -123,13 +123,16 @@
       case 'csv': J.baixarCSV(); return;
       case 'backup': D.config.ultimoBackup = J.HOJE; J.salvar(); J.baixar(`jarvis-backup-${J.HOJE}.json`, J.exportar(), 'application/json'); J.render(); J.toast('Backup exportado.'); return;
       case 'fluxodias': u.fluxoDias = +b.getAttribute('data-d'); break;
+      case 'nvsinc': J.nuvem.sincronizar(false).then(() => J.toast(J.nuvem.status || 'Sincronizado.')); return;
+      case 'nvsair': J.nuvem.sair(); return;
+      case 'nvteste': J.nuvem.testarServidor(); return;
       case 'notifon': J.notif.ativar(); return;
       case 'notifoff': J.notif.desativar(); return;
       case 'notiftest': J.notif.testar(); return;
       case 'notifopt': { const c = J.notif.cfg(), k = b.getAttribute('data-k'); c[k] = !c[k]; J.salvar(); break; }
       case 'importar': { const f = $('#arquivo'); if (f) f.click(); return; }
       case 'zerar':
-        if (!confirm('Apagar TODOS os dados deste navegador? Exporte um backup antes se quiser guardar.')) return;
+        if (!confirm(J.nuvem.logado() ? 'Apagar TODOS os dados? Você está conectado: eles serão apagados também na sua conta na nuvem. Exporte um backup antes se quiser guardar.' : 'Apagar TODOS os dados deste navegador? Exporte um backup antes se quiser guardar.')) return;
         J.dados = J.vazio(); u.mes = J.MES_ATUAL; u.chat = []; J.salvar(); ir('visao'); J.toast('Tudo apagado.'); return;
       case 'restaurar': {
         if (!confirm('Voltar aos dados salvos antes da atualização para a versão 4? Os dados atuais serão substituídos.')) return;
@@ -216,6 +219,7 @@
       J.CATS.forEach((c) => { const v = J.parse(g('orc_' + c.id)); if (v > 0) D.config.orc[c.id] = v; else delete D.config.orc[c.id]; });
       mudou('Orçamento salvo.'); return;
     }
+    if (tipo === 'login') { const acao = e.submitter && e.submitter.value; J.nuvem.entrar(g('email').toLowerCase(), String(fd.get('senha') || ''), acao === 'criar'); return; }
     if (tipo === 'perfil') { D.config.nome = g('nome'); mudou('Perfil salvo.'); }
   });
 
@@ -269,4 +273,5 @@
   J.notif.lerHash();
   J.render();
   J.notif.iniciar();
+  J.nuvem.iniciar();
 })(window.J);

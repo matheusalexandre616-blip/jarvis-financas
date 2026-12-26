@@ -7,7 +7,7 @@
   J.SECOES = [
     { grupo: 'Geral', itens: [['visao', 'Visão geral', 'home'], ['lancamentos', 'Lançamentos', 'list'], ['receitas', 'Receitas', 'down'], ['despesas', 'Despesas', 'up']] },
     { grupo: 'Patrimônio', itens: [['contas', 'Contas bancárias', 'bank'], ['cartoes', 'Cartões de crédito', 'card'], ['parcelamentos', 'Parcelamentos', 'layers'], ['dividas', 'Dívidas', 'alert']] },
-    { grupo: 'Planejar', itens: [['planejamento', 'Planejamento mensal', 'calendar'], ['metas', 'Metas financeiras', 'target'], ['relatorios', 'Relatórios', 'chart']] },
+    { grupo: 'Planejar', itens: [['planejamento', 'Planejamento mensal', 'calendar'], ['fluxo', 'Fluxo de caixa', 'trend'], ['metas', 'Metas financeiras', 'target'], ['relatorios', 'Relatórios', 'chart']] },
     { grupo: 'Jarvis', itens: [['jarvis', 'Assistente Jarvis IA', 'spark'], ['config', 'Configurações', 'gear']] }
   ];
   J.TITULO = {}; J.SECOES.forEach((g) => g.itens.forEach((i) => { J.TITULO[i[0]] = i[1]; }));
@@ -70,7 +70,7 @@
           </div>
         </header>
         <main id="conteudo" class="${u.animar ? 'animar' : ''}"><div class="page-h"><h2 class="page-t">${J.TITULO[u.tab]}</h2>${u.tab !== 'visao' ? `<span class="page-m">${J.nomeMes(u.mes)}</span>` : ''}</div>${conteudo}
-          <footer class="foot">Seus dados ficam só neste navegador. Faça backup em Configurações.</footer></main>
+          <footer class="foot">${J.nuvem && J.nuvem.logado() ? 'Seus dados ficam neste aparelho e na sua conta, com backup automático.' : 'Seus dados ficam só neste navegador. Entre na sua conta em Configurações para ter backup automático.'}</footer></main>
       </div>
       <nav class="bottom" aria-label="Navegação">${bottom}</nav>
       ${sheet}${J.modal ? J.modal() : ''}

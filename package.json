@@ -1,0 +1,6 @@
+{
+  "name": "jarvis-financas",
+  "private": true,
+  "description": "Jarvis Finanças: app estático em public/. Testes dos cálculos com o executor de testes do Node.",
+  "scripts": { "test": "node --test tests/calculos.test.js" }
+}

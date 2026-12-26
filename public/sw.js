@@ -1,13 +1,13 @@
 /* Jarvis Finanças · service worker: abre sem internet e mostra notificações.
    Estratégia: rede primeiro (para sempre pegar a versão nova), cópia em cache como reserva offline. */
 'use strict';
-const VERSAO = 'jarvis-v5-1';
+const VERSAO = 'jarvis-v6-1';
 const ARQUIVOS = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'js/util.js', 'js/store.js', 'js/calc.js', 'js/charts.js', 'js/ui.js',
   'js/views/visao.js', 'js/views/lancamentos.js', 'js/views/contas.js', 'js/views/plan.js', 'js/views/jarvis.js',
-  'js/voz.js', 'js/notif.js', 'js/app.js'
+  'js/voz.js', 'js/analista.js', 'js/notif.js', 'js/nuvem.js', 'js/app.js'
 ];
 
 self.addEventListener('install', (e) => {

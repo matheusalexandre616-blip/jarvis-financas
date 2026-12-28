@@ -4,15 +4,12 @@
   const u = J.ui, $ = (s) => document.querySelector(s);
   const reduzir = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  J.baixar = (nome, conteudo, tipo) => {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([conteudo], { type: tipo })); a.download = nome;
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  };
-
   /* Painéis de edição (informar recebido, editar fixo, aporte em meta) */
   const modalNovo = J.modal;
   J.modal = () => {
     const md = u.modal; if (!md) return '';
+    if (md.rapido) return J.painelRapido();
+    if (md.conquista) { const g = J.porId(J.dados.metas, md.conquista); return g ? J.painelConquista(g) : ''; }
     if (!md.edit) return modalNovo();
     const D = J.dados; let titulo = '', campos = '';
     if (md.edit === 'receber') {
@@ -30,6 +27,10 @@
       const a = J.porId(D.atrasadas, md.id); if (!a) return '';
       titulo = 'Juros e mínimo';
       campos = `<p class="muted full">${J.esc(a.desc)} · ${J.fmt(a.valor + a.juros)}</p>` + J.campo('Juros ao mês (%)', `<input name="taxa" inputmode="decimal" value="${a.taxa ? String(a.taxa).replace('.', ',') : ''}" placeholder="Ex.: 12,5">`) + J.campo('Pagamento mínimo (R$)', J.money('minimo', a.minimo ? String(a.minimo).replace('.', ',') : ''));
+    } else if (md.edit === 'meta') {
+      const g = J.porId(D.metas, md.id); if (!g) return '';
+      titulo = 'Editar meta';
+      campos = J.campo('Nome da meta', `<input name="nome" required value="${J.esc(g.nome)}">`, 'full') + J.campo('Valor alvo (R$)', J.money('alvo', String(g.alvo).replace('.', ','), true)) + J.campo('Prazo', `<input name="prazo" type="month" value="${g.prazo || ''}">`);
     } else if (md.edit === 'aporte') {
       const g = J.porId(D.metas, md.id); if (!g) return '';
       titulo = 'Registrar aporte';
@@ -42,24 +43,37 @@
   /* Animação dos números principais */
   const contar = () => {
     if (reduzir() || J.dados.config.ocultar) return;
-    document.querySelectorAll('[data-count]').forEach((el) => {
-      const alvo = +el.getAttribute('data-count'), ini = performance.now(), dur = 700;
-      const passo = (t) => { const p = Math.min(1, (t - ini) / dur), e = 1 - Math.pow(1 - p, 3); el.textContent = J.fmt(alvo * e); if (p < 1) requestAnimationFrame(passo); else el.textContent = J.fmt(alvo); };
+    document.querySelectorAll('#conteudo .hero-v, #conteudo .hero-grid b, #conteudo .kpi-v').forEach((el) => {
+      const texto = el.textContent, ini = performance.now(), dur = 800;
+      if (!/^-?R\$\s?[\d.]+,\d{2}$/.test(texto)) return;
+      const alvo = J.parse(texto);
+      const passo = (t) => { const p = Math.min(1, Math.max(0, (t - ini) / dur)), e = 1 - Math.pow(1 - p, 3); el.textContent = p < 1 ? J.fmt(alvo * e) : texto; if (p < 1) requestAnimationFrame(passo); };
       requestAnimationFrame(passo);
     });
   };
 
+  let ultimoModal = null;
   J.render = () => {
-    document.documentElement.setAttribute('data-tema', J.dados.config.tema === 'claro' ? 'claro' : 'escuro');
+    J.aplicarTema();
     const view = J.views[u.tab] || J.views.visao;
     const y = window.scrollY;
     $('#app').innerHTML = J.shell(view());
     if (u.animar) { contar(); u.animar = false; } else window.scrollTo(0, y);
     const box = $('#msgs'); if (box) box.scrollTop = box.scrollHeight;
     const conf = $('.bub.conf'); if (conf && conf.scrollIntoView) conf.scrollIntoView({ block: 'center', behavior: reduzir() ? 'auto' : 'smooth' });
+    /* a animação de abrir só vale na primeira vez, não a cada atualização da tela */
+    const md = $('.modal'); if (md && u.modal === ultimoModal) { md.classList.add('parado'); const sc = $('.scrim'); if (sc) sc.classList.add('parado'); }
+    ultimoModal = u.modal;
     if (u.modal) { const f = $('.modal input:not([type=checkbox]), .modal select'); if (f && window.matchMedia('(min-width: 761px)').matches) f.focus(); }
   };
   const ir = (tab) => { u.tab = tab; u.sheet = false; u.notif = false; u.animar = true; J.render(); window.scrollTo(0, 0); };
+  const fecharModal = () => { if (u.modal && u.modal.rapido) { J.vozAbortar(); u.pendente = null; } u.modal = null; };
+  /* Confere a meta depois de uma mudança; se acabou de ser batida, comemora */
+  const metaMudou = (g, antes, msg) => {
+    const festa = J.conferirMeta(g, antes);
+    u.modal = festa ? { conquista: g.id } : null;
+    mudou(festa ? '' : msg); if (festa) { const t = $('#toast'); if (t) t.classList.remove('show'); J.confete(); }
+  };
   const mudou = (msg) => { J.salvar(); J.render(); if (msg) J.toast(msg); };
 
   /* ---- cliques ---- */
@@ -69,22 +83,33 @@
     const a = b.getAttribute('data-act'), id = Number(b.getAttribute('data-id')), D = J.dados;
     switch (a) {
       case 'tab': ir(b.getAttribute('data-tab')); return;
-      case 'mesd': u.mes = J.addMeses(u.mes, +b.getAttribute('data-d')); u.filtro.pag = 1; u.animar = true; break;
+      case 'mesd': u.mes = J.addMeses(u.mes, +b.getAttribute('data-d')); u.filtro.pag = 1; u.calDia = 0; u.animar = true; break;
       case 'ano': u.mes = J.addMeses(u.mes, 12 * +b.getAttribute('data-d')); break;
       case 'mes': u.mes = b.getAttribute('data-m'); ir('visao'); return;
       case 'notif': u.notif = !u.notif; break;
       case 'sheet': u.sheet = !u.sheet; break;
       case 'ocultar': D.config.ocultar = !D.config.ocultar; J.salvar(); break;
       case 'tema': D.config.tema = b.getAttribute('data-v'); J.salvar(); break;
-      case 'novo': u.modal = { tipo: b.getAttribute('data-tipo') || 'despesa' }; u.sheet = false; break;
+      case 'novo': fecharModal(); u.modal = { tipo: b.getAttribute('data-tipo') || 'despesa' }; u.sheet = false; break;
       case 'mtipo': u.modal = { tipo: b.getAttribute('data-tipo') }; break;
-      case 'fechar': u.modal = null; break;
+      case 'fechar': fecharModal(); break;
+      case 'rapido': u.modal = { rapido: true }; u.pendente = null; u.vozErro = ''; u.sheet = false; break;
+      case 'evol': u.evol = b.getAttribute('data-v'); break;
+      case 'caltudo': u.calTudo = b.getAttribute('data-v') === '1'; break;
+      case 'caldia': { const d = +b.getAttribute('data-d'); u.calDia = u.calDia === d ? 0 : d; break; }
+      case 'editmeta': u.modal = { edit: 'meta', id }; break;
+      case 'recfixo': {
+        const r = J.detectarRecorrentes().find((x) => x.chave === b.getAttribute('data-chave')); if (!r) return;
+        const f = J.tornarFixo(r); mudou(`${r.desc} agora é gasto fixo, a partir de ${J.nomeMes(f.inicio).toLowerCase()}.`); return;
+      }
+      case 'recignora': D.config.recIgnorar.push(b.getAttribute('data-chave')); mudou('Certo, não vou mais sugerir este gasto.'); return;
+      case 'recreset': D.config.recIgnorar = []; mudou(); return;
       case 'receber': u.modal = { edit: 'receber', id, fixa: b.getAttribute('data-fixa') === '1' }; break;
       case 'editfix': u.modal = { edit: 'editfix', id }; break;
       case 'aporte': u.modal = { edit: 'aporte', id }; break;
       case 'editdiv': u.modal = { edit: 'divida', id }; break;
       case 'resmeses': D.config.reservaMeses = +b.getAttribute('data-v'); J.salvar(); break;
-      case 'rescriar': { const r = J.reserva(); if (r.meta) { r.meta.alvo = r.alvo; mudou('Alvo da reserva atualizado.'); } else { D.metas.push({ id: J.novoId(), nome: 'Reserva de emergência', alvo: r.alvo, guardado: 0, prazo: '' }); mudou('Meta da reserva criada.'); } return; }
+      case 'rescriar': { const r = J.reserva(); if (r.meta) { const antes = r.meta.guardado; r.meta.alvo = r.alvo; J.conferirMeta(r.meta, antes); mudou('Alvo da reserva atualizado.'); } else { D.metas.push({ id: J.novoId(), nome: 'Reserva de emergência', alvo: r.alvo, guardado: 0, prazo: '' }); mudou('Meta da reserva criada.'); } return; }
       case 'pago': {
         const kind = b.getAttribute('data-kind'), m = b.getAttribute('data-m') || u.mes;
         if (kind === 'var') { const d = J.porId(D.despesas, id); if (d) d.pago = d.pago === false; }
@@ -117,11 +142,14 @@
       case 'limpar': u.filtro = { q: '', tipo: '', cat: '', conta: '', status: '', pag: 1 }; break;
       case 'ask': J.conversar(b.getAttribute('data-q')); if (u.tab !== 'jarvis') { ir('jarvis'); return; } break;
       case 'voz': J.vozOuvir(); return;
-      case 'vozok': J.vozConfirmar(); break;
+      case 'vozok': J.vozConfirmar(); if (u.modal && u.modal.rapido) { u.modal = null; J.render(); J.toast(u.chat[u.chat.length - 1].txt); return; } break;
       case 'vozcancel': J.vozCancelar(); break;
-      case 'vozcorrigir': { const p = u.pendente; u.pendente = null; J.render(); const i = $('.chat .ask input'); if (i && p) { i.value = p.fala; i.focus(); } return; }
+      case 'vozcorrigir': { const p = u.pendente; u.pendente = null; J.render(); const i = J.campoVoz(); if (i && p) { i.value = p.fala; i.focus(); } return; }
       case 'csv': J.baixarCSV(); return;
-      case 'backup': D.config.ultimoBackup = J.HOJE; J.salvar(); J.baixar(`jarvis-backup-${J.HOJE}.json`, J.exportar(), 'application/json'); J.render(); J.toast('Backup exportado.'); return;
+      case 'xlsx': J.baixarXLSX(); return;
+      case 'pdf': J.baixarPDF(); return;
+      /* só conta como feito se o arquivo foi mesmo salvo (no iPhone dá para cancelar a folha de compartilhar) */
+      case 'backup': J.baixar(`jarvis-backup-${J.HOJE}.json`, J.exportar(), 'application/json').then((ok) => { if (!ok) return; J.dados.config.ultimoBackup = J.HOJE; J.salvar(); J.render(); J.toast('Backup exportado.'); }); return;
       case 'fluxodias': u.fluxoDias = +b.getAttribute('data-d'); break;
       case 'nvsinc': J.nuvem.sincronizar(false).then(() => J.toast(J.nuvem.status || 'Sincronizado.')); return;
       case 'nvsair': J.nuvem.sair(); return;
@@ -154,18 +182,19 @@
     e.preventDefault();
     const fd = new FormData(f), g = (n) => String(fd.get(n) == null ? '' : fd.get(n)).trim(), D = J.dados;
     if (tipo === 'sim' || tipo === 'simdiv') return;
+    if (tipo === 'rapido') { J.conversar(g('q')); if (g('q') && !u.pendente) { u.modal = null; ir('jarvis'); return; } J.render(); return; }
     if (tipo === 'chat' || tipo === 'ask') { J.conversar(g('q')); if (tipo === 'ask') { ir('jarvis'); return; } J.render(); const i = $('.chat input'); if (i && window.matchMedia('(min-width: 761px)').matches) i.focus(); return; }
     if (tipo === 'novo') {
       const t = f.getAttribute('data-tipo'), desc = g('desc'), valor = J.parse(g('valor')), pag = g('pag');
       if (!desc || valor <= 0) { J.toast('Preencha a descrição e um valor maior que zero.'); return; }
-      let mesL = u.mes, msg = '';
+      let mesL = u.mes, msg = '', orc = '';
       if (t === 'despesa') {
         const data = dataOk(g('data')); mesL = data.slice(0, 7);
         if (fd.get('fixa')) {
           const nf = { id: J.novoId(), kind: 'desp', desc, cat: g('cat'), valor, dia: +data.slice(8, 10), inicio: mesL, fim: null, pag };
-          D.fixas.push(nf); if (fd.get('pago')) (D.pagos[mesL] = D.pagos[mesL] || []).push(nf.id);
+          orc = J.comAvisoOrc(nf.cat, mesL, () => D.fixas.push(nf)); if (fd.get('pago')) (D.pagos[mesL] = D.pagos[mesL] || []).push(nf.id);
           msg = `Despesa fixa criada: aparece todo mês a partir de ${J.nomeMes(mesL).toLowerCase()}.`;
-        } else { D.despesas.push({ id: J.novoId(), desc, cat: g('cat'), valor, data, pag, pago: !!fd.get('pago') }); msg = 'Despesa lançada.'; }
+        } else { orc = J.comAvisoOrc(g('cat'), mesL, () => D.despesas.push({ id: J.novoId(), desc, cat: g('cat'), valor, data, pag, pago: !!fd.get('pago') })); msg = 'Despesa lançada.'; }
       } else if (t === 'receita') {
         const data = dataOk(g('data')), rt = g('recebido'), recebido = rt === '' ? valor : J.parse(rt); mesL = data.slice(0, 7);
         if (fd.get('fixa')) {
@@ -175,9 +204,10 @@
         } else { D.receitas.push({ id: J.novoId(), desc, tipo: g('tipo'), valor, recebido, data, pag }); msg = 'Receita lançada.'; }
       } else {
         const n = Math.min(72, Math.max(1, parseInt(g('n'), 10) || 1)), ini = mesOk(g('inicio')); mesL = ini;
-        D.parcelas.push({ id: J.novoId(), desc, total: valor, n, inicio: ini, pag, cat: g('cat') });
+        orc = J.comAvisoOrc(g('cat'), ini, () => D.parcelas.push({ id: J.novoId(), desc, total: valor, n, inicio: ini, pag, cat: g('cat') }));
         msg = `Compra lançada: ${n}x de ${J.fmt(J.r2(valor / n))}, de ${J.nomeMes(ini).toLowerCase()} a ${J.nomeMes(J.addMeses(ini, n - 1)).toLowerCase()}.`;
       }
+      msg += orc;
       if (mesL !== u.mes) { u.mes = mesL; msg += ` Mostrando ${J.nomeMes(mesL).toLowerCase()}.`; }
       u.modal = null; mudou(msg); return;
     }
@@ -193,7 +223,12 @@
       } else if (md.edit === 'divida') {
         const a = J.porId(D.atrasadas, md.id); if (a) { a.taxa = Math.max(0, J.parse(g('taxa'))); a.minimo = Math.max(0, J.parse(g('minimo'))); }
       } else if (md.edit === 'aporte') {
-        const m = J.porId(D.metas, md.id); if (m) m.guardado = J.r2(Math.max(0, m.guardado + v));
+        const m = J.porId(D.metas, md.id); if (!m) return;
+        const antes = m.guardado; m.guardado = J.r2(Math.max(0, m.guardado + v)); metaMudou(m, antes, 'Salvo.'); return;
+      } else if (md.edit === 'meta') {
+        const m = J.porId(D.metas, md.id), alvo = J.parse(g('alvo')); if (!m) return;
+        if (!g('nome') || alvo <= 0) { J.toast('Dê um nome e um valor alvo.'); return; }
+        m.nome = g('nome'); m.alvo = alvo; m.prazo = g('prazo') ? mesOk(g('prazo')) : ''; J.conferirMeta(m, m.guardado);
       }
       u.modal = null; mudou('Salvo.'); return;
     }
@@ -213,7 +248,8 @@
     }
     if (tipo === 'meta') {
       const nome = g('nome'), alvo = J.parse(g('alvo')); if (!nome || alvo <= 0) { J.toast('Dê um nome e um valor alvo.'); return; }
-      D.metas.push({ id: J.novoId(), nome, alvo, guardado: J.parse(g('guardado')), prazo: g('prazo') ? mesOk(g('prazo')) : '' }); mudou('Meta criada.'); return;
+      const nm = { id: J.novoId(), nome, alvo, guardado: J.parse(g('guardado')), prazo: g('prazo') ? mesOk(g('prazo')) : '' };
+      D.metas.push(nm); J.conferirMeta(nm, nm.guardado); mudou('Meta criada.'); return;
     }
     if (tipo === 'orc') {
       J.CATS.forEach((c) => { const v = J.parse(g('orc_' + c.id)); if (v > 0) D.config.orc[c.id] = v; else delete D.config.orc[c.id]; });
@@ -251,7 +287,7 @@
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (u.modal || u.sheet || u.notif) { u.modal = null; u.sheet = false; u.notif = false; J.render(); }
+    if (u.modal || u.sheet || u.notif) { fecharModal(); u.sheet = false; u.notif = false; J.render(); }
   });
 
   /* Link de importação: os dados vêm no "#importar=..." da URL. O trecho depois do # não é enviado ao servidor. */

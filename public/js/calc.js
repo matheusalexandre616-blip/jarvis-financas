@@ -50,6 +50,7 @@
     }).filter((r) => r.total > 0).sort((a, b) => b.total - a.total);
   };
 
+  J.anoDados = (ano) => { const l = []; for (let i = 1; i <= 12; i++) l.push(J.doMes(`${ano}-${J.pad(i)}`)); return l; };
   J.historico = (m, n) => { const h = []; for (let i = n - 1; i >= 0; i--) h.push(J.doMes(J.addMeses(m, -i))); return h; };
 
   /* Saldo de uma conta: saldo inicial + recebido − despesas pagas, desde o mês informado até o mês aberto */
@@ -110,6 +111,7 @@
     J.porCategoria(k.desp).filter((r) => r.orc && r.uso > 1).forEach((r) => out.push({ tipo: 'aviso', ic: 'target', t: `${r.c.nome} passou do orçamento`, d: `${J.fmt(r.total)} de ${J.fmt(r.orc)} (${J.fmt(r.total - r.orc)} a mais)`, ir: 'planejamento' }));
     J.dados.cartoes.forEach((c) => { const f = J.fatura(c, m); if (c.limite && f.uso >= 0.8) out.push({ tipo: 'aviso', ic: 'card', t: `${c.nome}: ${Math.round(f.uso * 100)}% do limite`, d: `Fatura de ${J.fmt(f.total)} para um limite de ${J.fmt(c.limite)}`, ir: 'cartoes' }); });
     if (m === J.MES_ATUAL && J.analise) J.analise(m).ritmo.forEach((r) => out.push({ tipo: 'aviso', ic: 'target', t: `${r.c.nome}: no ritmo atual passa do limite`, d: `Fecharia em ${J.fmt(r.proj)} para um limite de ${J.fmt(r.orc)} (estimativa)`, ir: 'planejamento' }));
+    if (m === J.MES_ATUAL && J.detectarRecorrentes) { const rd = J.detectarRecorrentes(); if (rd.length) out.push({ tipo: 'aviso', ic: 'repeat', t: rd.length === 1 ? `${rd[0].desc} parece ser um gasto fixo` : `${rd.length} gastos parecem ser fixos`, d: `${J.fmt(J.soma(rd))} por mês. Confirme para entrarem na previsão`, ir: 'recorrentes' }); }
     if (m === J.MES_ATUAL && J.fluxoProjetado) { const fx = J.fluxoProjetado(30); if (fx.negativo) out.push({ tipo: 'erro', ic: 'trend', t: `Dia ${J.dia(fx.negativo.data)} o saldo fica negativo`, d: `Projeção dos próximos 30 dias: ${J.fmt(fx.negativo.v)} (estimativa)`, ir: 'fluxo' }); }
     if (m === J.MES_ATUAL && J.backupAtrasado()) out.push({ tipo: 'aviso', ic: 'download', t: 'Faça o backup da semana', d: J.dados.config.ultimoBackup ? `Último em ${J.dia(J.dados.config.ultimoBackup)}. Os dados ficam só neste aparelho.` : 'Nenhum backup exportado ainda. Os dados ficam só neste aparelho.', ir: 'config' });
     k.parc.filter((p) => p.i === p.n).forEach((p) => out.push({ tipo: 'ok', ic: 'check', t: `Última parcela: ${p.desc}`, d: `A partir do mês que vem, ${J.fmt(p.valor)} a menos por mês`, ir: 'parcelamentos' }));

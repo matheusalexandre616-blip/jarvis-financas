@@ -27,7 +27,7 @@
     /* hero */
     const hero = `<section class="card hero">
       <div class="hero-top"><span class="lbl">${temContas ? 'Saldo disponível nas contas' : 'Saldo do mês'}</span><button class="icon-btn sm ghosted" data-act="ocultar" aria-label="${D.config.ocultar ? 'Mostrar valores' : 'Ocultar valores'}">${J.svg(D.config.ocultar ? 'eyeOff' : 'eye', 18)}</button></div>
-      <div class="hero-v num" data-count="${saldoDisp}">${J.fmt(saldoDisp)}</div>
+      <div class="hero-v num">${J.fmt(saldoDisp)}</div>
       <div class="hero-d">${J.delta(dSaldo)}${temContas ? '' : ' <button class="link" data-act="tab" data-tab="contas">Cadastre suas contas para ver o saldo total</button>'}</div>
       <div class="hero-grid">
         <div><span class="lbl">${J.svg('down', 14)} Receitas do mês</span><b class="num v-in">${J.fmt(k.totRec)}</b>${k.aReceber ? `<small>+ ${J.fmt(k.aReceber)} a receber</small>` : ''}</div>
@@ -61,17 +61,31 @@
     /* planejamento */
     const prox = J.proximasContas().slice(0, 5), venc = J.contasVencidas().slice(0, 5);
     const listaContas = (l, vazio) => (l.length ? `<ul class="bills">${l.map((d) => { const n = J.diasAte(d.data); return `<li>${J.btnPago(d)}<div><b>${J.esc(d.desc)}</b><small>${J.dia(d.data)} · ${J.esc(d.pag)}</small></div><span class="when ${n < 0 ? 'late' : n <= 3 ? 'soon' : ''}">${n < 0 ? `${-n}d atrasada` : n === 0 ? 'hoje' : `em ${n}d`}</span><b class="num">${J.fmt(d.valor)}</b></li>`; }).join('')}</ul>` : `<p class="muted pad-s">${vazio}</p>`);
+    const diario = J.saldoDiario(m), porDia = J.ui.evol !== 'meses' && diario.length > 1;
+    const segE = `<div class="seg mini-seg" role="group" aria-label="Período do gráfico">${[['dias', 'No mês'], ['meses', '6 meses']].map((o) => `<button class="${(o[0] === 'dias') === porDia ? 'on' : ''}" data-act="evol" data-v="${o[0]}" aria-pressed="${(o[0] === 'dias') === porDia}">${o[1]}</button>`).join('')}</div>`;
+    const evolucao = J.secao('Evolução do saldo', porDia
+      ? J.linhaSaldo(diario.map((p, i) => ({ label: J.dia(p.data), curto: i === 0 || i === diario.length - 1 || (p.dia % 7 === 1 && diario.length - p.dia > 3) ? J.dia(p.data) : '', v: p.v })), true) + `<p class="muted sm">${temContas ? 'Saldo das contas cadastradas, dia a dia.' : 'Recebido menos despesas pagas, dia a dia, começando do zero no mês.'} Só o que já entrou e já foi pago.</p>`
+      : J.linhaSaldo(pontos) + `<p class="muted sm">${temContas ? 'Saldo das contas cadastradas no fim de cada mês.' : 'Soma das sobras mês a mês nos últimos 6 meses.'}</p>`, diario.length > 1 ? segE : '');
+
+    /* mapa de calor */
+    const gd = J.gastosPorDia(m, J.ui.calTudo), diaSel = J.ui.calDia ? gd.dias[J.ui.calDia - 1] : null;
+    const segC = `<div class="seg mini-seg" role="group" aria-label="Gastos no mapa">${[['0', 'Dia a dia'], ['1', 'Tudo']].map((o) => `<button class="${(o[0] === '1') === !!J.ui.calTudo ? 'on' : ''}" data-act="caltudo" data-v="${o[0]}" aria-pressed="${(o[0] === '1') === !!J.ui.calTudo}">${o[1]}</button>`).join('')}</div>`;
+    const calor = J.secao('Gastos por dia', J.calor(gd, J.ui.calDia) + (diaSel
+      ? `<div class="cal-dia"><div class="mini-row"><b>${J.dia(diaSel.data)}</b><b class="num">${J.fmt(diaSel.total)}</b></div>${diaSel.itens.length ? diaSel.itens.map((x) => `<div class="mini-row sm"><span><i class="dot" style="background:${(J.CAT[x.cat] || J.CAT.outros).cor}"></i>${J.esc(x.desc)}</span><span class="num">${J.fmt(x.valor)}</span></div>`).join('') : '<p class="muted sm">Sem gastos neste dia.</p>'}</div>`
+      : `<p class="muted sm">${J.ui.calTudo ? 'Variáveis, fixos e parcelas, na data de cada um.' : 'Só gastos variáveis; fixos e parcelas ficam em "Tudo".'} Toque em um dia para ver os gastos.</p>`), segC);
+
     const linha2 = `<div class="grid g2">
-      ${J.secao(temContas ? 'Evolução do saldo' : 'Evolução do saldo acumulado', J.linhaSaldo(pontos) + `<p class="muted sm">${temContas ? 'Saldo das contas cadastradas no fim de cada mês.' : 'Soma das sobras mês a mês nos últimos 6 meses.'}</p>`)}
-      ${J.secao('Próximas contas', listaContas(prox, 'Nada vence nos próximos 15 dias.') + (venc.length ? '<h3 class="sub late">Vencidas</h3>' + listaContas(venc, '') : ''), '<button class="link" data-act="tab" data-tab="planejamento">Planejamento</button>')}
+      ${evolucao}
+      ${calor}</div>
+      <div class="grid">${J.secao('Próximas contas', listaContas(prox, 'Nada vence nos próximos 15 dias.') + (venc.length ? '<h3 class="sub late">Vencidas</h3>' + listaContas(venc, '') : ''), '<button class="link" data-act="tab" data-tab="planejamento">Planejamento</button>')}
     </div>`;
 
     /* faturas, metas, orçamento */
     const faturas = D.cartoes.length ? D.cartoes.map((c) => { const f = J.fatura(c, m); return `<div class="mini-row"><span>${J.svg('card', 16)} ${J.esc(c.nome)}</span><b class="num">${J.fmt(f.total)}</b></div>${c.limite ? J.progresso(f.uso, f.uso > 0.8 ? 'var(--neg)' : 'var(--gold)') : ''}<small class="muted">vence ${J.dia(f.venc)} · ${f.paga ? 'paga' : 'em aberto'}</small>`; }).join('') : J.vazioBox('Nenhum cartão cadastrado.', '<button class="btn sm ghost" data-act="tab" data-tab="cartoes">Cadastrar cartão</button>');
-    const metas = D.metas.length ? D.metas.slice(0, 3).map((g) => `<div class="mini-row"><span>${J.esc(g.nome)}</span><b class="num">${J.pct(g.alvo ? g.guardado / g.alvo * 100 : 0)}</b></div>${J.progresso(g.alvo ? g.guardado / g.alvo : 0, 'var(--gold)')}<small class="muted">${J.fmt(g.guardado)} de ${J.fmt(g.alvo)}</small>`).join('') : J.vazioBox('Nenhuma meta criada.', '<button class="btn sm ghost" data-act="tab" data-tab="metas">Criar meta</button>');
+    const metas = D.metas.length ? D.metas.slice(0, 3).map((g) => { const p = J.planoMeta(g); return `<div class="mini-row"><span>${p.atingida ? J.selo(18) : ''}${J.esc(g.nome)}</span><b class="num">${J.pct(g.alvo ? g.guardado / g.alvo * 100 : 0)}</b></div>${J.progresso(p.fr, p.atingida ? 'var(--pos)' : 'var(--gold)')}<small class="muted">${p.atingida ? 'Meta batida' : `${J.fmt(g.guardado)} de ${J.fmt(g.alvo)}${p.porMes ? ` · guardar ${J.fmt(p.porMes)} por mês` : ''}`}</small>`; }).join('') : J.vazioBox('Nenhuma meta criada.', '<button class="btn sm ghost" data-act="tab" data-tab="metas">Criar meta</button>');
     const orcT = J.orcTotal();
     const orc = orcT ? `<div class="mini-row"><span>Usado</span><b class="num">${J.fmt(k.totDesp)} / ${J.fmt(orcT)}</b></div>${J.progresso(k.totDesp / orcT, k.totDesp > orcT ? 'var(--neg)' : 'var(--pos)')}<small class="muted">${k.totDesp > orcT ? `${J.fmt(k.totDesp - orcT)} acima do orçamento` : `${J.fmt(orcT - k.totDesp)} disponíveis`}</small>` +
-      J.porCategoria(k.desp).filter((r) => r.orc).slice(0, 3).map((r) => `<div class="mini-row sm"><span><i class="dot" style="background:${r.c.cor}"></i>${r.c.nome}</span><span class="num ${r.uso > 1 ? 'v-out' : ''}">${Math.round(r.uso * 100)}%</span></div>`).join('')
+      J.porCategoria(k.desp).filter((r) => r.orc).sort((a, b) => b.uso - a.uso).slice(0, 3).map((r) => `<div class="mini-row sm"><span><i class="dot" style="background:${r.c.cor}"></i>${r.c.nome}</span><span class="num ${r.uso > 1 ? 'v-out' : r.uso >= 0.8 ? 'gold' : ''}">${r.uso >= 0.8 ? '⚠\uFE0E ' : ''}${Math.round(r.uso * 100)}%</span></div>`).join('')
       : J.vazioBox('Defina um orçamento por categoria.', '<button class="btn sm ghost" data-act="tab" data-tab="planejamento">Definir orçamento</button>');
     const linha3 = `<div class="grid g3">${J.secao('Faturas de cartões', `<div class="mini">${faturas}</div>`)}${J.secao('Metas financeiras', `<div class="mini">${metas}</div>`)}${J.secao('Orçamento mensal', `<div class="mini">${orc}</div>`)}</div>`;
 

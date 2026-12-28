@@ -8,14 +8,17 @@
     receitas: [], despesas: [], fixas: [], parcelas: [], atrasadas: [],
     pagos: {}, recebidos: {},
     contas: [], cartoes: [], metas: [],
-    config: { nome: '', tema: 'escuro', ocultar: false, orc: {}, ultimoBackup: '' },
+    config: { nome: '', tema: 'auto', temaAuto: true, ocultar: false, orc: {}, recIgnorar: [], ultimoBackup: '' },
     versao: 4, nextId: 1
   });
 
   J.normalizar = (d) => {
     const v = J.vazio();
     Object.keys(v).forEach((k) => { if (d[k] == null) d[k] = v[k]; });
-    d.config = Object.assign({}, v.config, d.config || {});
+    /* antes do tema automático, "escuro" era só o padrão: passa a seguir o aparelho uma única vez (dá para fixar em Configurações) */
+    if (d.config && !d.config.temaAuto && d.config.tema !== 'claro') d.config.tema = 'auto';
+    d.config = Object.assign({}, v.config, d.config || {}, { temaAuto: true });
+    if (!Array.isArray(d.config.recIgnorar)) d.config.recIgnorar = [];
     d.config.orc = d.config.orc || {};
     // maior id em uso, para nunca repetir
     let max = 0;

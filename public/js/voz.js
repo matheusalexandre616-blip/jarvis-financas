@@ -163,9 +163,9 @@
     if (m !== J.ui.mes) { J.ui.mes = m; aviso = ` Mostrando ${J.nomeMes(m).toLowerCase()}.`; }
     if (it.tipo === 'despesa') {
       const pag = it.pag || 'Pix', pago = !eCartao(pag);
-      J.dados.despesas.push({ id: J.novoId(), desc: it.desc, cat: it.cat, valor: it.valor, data, pag, pago }); J.salvar();
+      const orc = J.comAvisoOrc(it.cat, m, () => J.dados.despesas.push({ id: J.novoId(), desc: it.desc, cat: it.cat, valor: it.valor, data, pag, pago })); J.salvar();
       const tc = J.soma(J.doMes(m).desp.filter((x) => x.cat === it.cat));
-      return `Anotado: ${J.fmt(it.valor)} em ${J.CAT[it.cat].nome} (${it.desc}), dia ${J.dia(data)}, ${pago ? 'pago via ' + pag : 'no ' + pag + ', pendente até pagar a fatura'}. Com ${J.CAT[it.cat].nome.toLowerCase()} você já soma ${J.fmt(tc)} em ${mes}.${aviso}`;
+      return `Anotado: ${J.fmt(it.valor)} em ${J.CAT[it.cat].nome} (${it.desc}), dia ${J.dia(data)}, ${pago ? 'pago via ' + pag : 'no ' + pag + ', pendente até pagar a fatura'}. Com ${J.CAT[it.cat].nome.toLowerCase()} você já soma ${J.fmt(tc)} em ${mes}.${orc}${aviso}`;
     }
     J.dados.receitas.push({ id: J.novoId(), desc: it.desc, tipo: it.tipoRec, valor: it.valor, recebido: it.valor, data, pag: it.pag || 'Conta corrente' }); J.salvar();
     return `Lancei ${J.fmt(it.valor)} como receita (${it.tipoRec}${it.desc !== it.tipoRec && it.desc !== 'Receita' ? ', ' + it.desc : ''}), dia ${J.dia(data)}. Recebido em ${mes} até agora: ${J.fmt(J.doMes(m).totRec)}.${aviso}`;
@@ -192,11 +192,16 @@
     'language-not-supported': 'Este navegador não reconhece fala em português.'
   };
   let rec = null, timer = null, parar = null;
-  const status = (txt) => { const el = document.querySelector('.voz-status'); if (el) el.textContent = txt; };
+  /* onde a voz escreve: no painel de lançamento rápido, se estiver aberto, ou no chat */
+  const rapido = () => !!(J.ui.modal && J.ui.modal.rapido);
+  J.campoVoz = () => document.querySelector(rapido() ? '.rapido .ask input' : '.chat .ask input');
+  let descartar = false;
+  J.vozAbortar = () => { if (rec && parar) { descartar = true; parar(); } };
+  const status = (txt) => { const el = document.querySelector((rapido() ? '.rapido ' : '') + '.voz-status'); if (el) el.textContent = txt; };
 
   J.vozOuvir = () => {
     if (J.vozDitado || !SR) {
-      const inp = document.querySelector('.chat .ask input');
+      const inp = J.campoVoz();
       if (inp) { inp.placeholder = 'Toque no microfone do teclado e fale'; inp.focus(); J.toast('Use o microfone do teclado: fale o lançamento e toque em enviar. Eu mostro o que entendi antes de salvar.'); return; }
     }
     if (!SR) { J.toast('Este navegador não tem reconhecimento de voz. Abra o Jarvis no Chrome, no Edge ou no Safari. ' + DITADO); return; }
@@ -214,7 +219,7 @@
     r.onresult = (e) => {
       falou = true; finais = []; parcial = '';
       for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) finais.push(t); else parcial += t; }
-      const inp = document.querySelector('.chat .ask input'); if (inp) inp.value = texto();
+      const inp = J.campoVoz(); if (inp) inp.value = texto();
       status('Entendendo: "' + texto() + '"');
       reiniciaTimer(continuo ? 2200 : 6000); /* depois de uma pausa na fala, encerra sozinho */
     };
@@ -224,6 +229,7 @@
       clearTimeout(timer); rec = null; parar = null; J.ui.ouvindo = false;
       const txt = texto();
       J.ui.vozErro = '';
+      if (descartar) { descartar = false; J.render(); return; }
       if (txt) J.ouvido(txt);
       else {
         let msg;
@@ -239,7 +245,7 @@
     r.onend = fim;
     try { r.start(); } catch (er) { rec = null; parar = null; J.toast('Não consegui ligar o microfone. Tente de novo.'); return; }
     rec = r; J.ui.ouvindo = true; J.ui.pendente = null; J.ui.vozErro = '';
-    if (J.ui.tab !== 'jarvis') J.ui.tab = 'jarvis';
+    if (!rapido() && J.ui.tab !== 'jarvis') J.ui.tab = 'jarvis';
     J.render();
     status('Ligando o microfone…');
     reiniciaTimer(9000);
@@ -251,6 +257,7 @@
     if (it) { J.ui.chat.push({ me: true, voz: true, txt }); J.ui.pendente = Object.assign(it, { fala: txt }); }
     else { J.conversar(txt); const c = J.ui.chat[J.ui.chat.length - 2]; if (c) c.voz = true; }
     if (J.ui.chat.length > 40) J.ui.chat = J.ui.chat.slice(-40);
+    if (!it && rapido()) { J.ui.modal = null; J.ui.tab = 'jarvis'; } /* era uma pergunta: a resposta está no chat */
   };
 
   J.vozConfirmar = () => { const p = J.ui.pendente; if (!p) return; J.ui.pendente = null; J.ui.chat.push({ me: false, txt: J.lancar(p) }); };

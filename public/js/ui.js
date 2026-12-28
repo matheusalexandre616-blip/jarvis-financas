@@ -6,7 +6,7 @@
 
   J.SECOES = [
     { grupo: 'Geral', itens: [['visao', 'Visão geral', 'home'], ['lancamentos', 'Lançamentos', 'list'], ['receitas', 'Receitas', 'down'], ['despesas', 'Despesas', 'up']] },
-    { grupo: 'Patrimônio', itens: [['contas', 'Contas bancárias', 'bank'], ['cartoes', 'Cartões de crédito', 'card'], ['parcelamentos', 'Parcelamentos', 'layers'], ['dividas', 'Dívidas', 'alert']] },
+    { grupo: 'Patrimônio', itens: [['contas', 'Contas bancárias', 'bank'], ['cartoes', 'Cartões de crédito', 'card'], ['parcelamentos', 'Parcelamentos', 'layers'], ['recorrentes', 'Assinaturas e recorrentes', 'repeat'], ['dividas', 'Dívidas', 'alert']] },
     { grupo: 'Planejar', itens: [['planejamento', 'Planejamento mensal', 'calendar'], ['fluxo', 'Fluxo de caixa', 'trend'], ['metas', 'Metas financeiras', 'target'], ['relatorios', 'Relatórios', 'chart']] },
     { grupo: 'Jarvis', itens: [['jarvis', 'Assistente Jarvis IA', 'spark'], ['config', 'Configurações', 'gear']] }
   ];
@@ -42,8 +42,17 @@
     let el = document.getElementById('toast');
     if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
     el.textContent = txt; el.classList.add('show');
-    clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2600);
+    clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), Math.max(2600, txt.length * 55));
   };
+
+  /* Tema: 'auto' segue o claro/escuro do aparelho */
+  const claroMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+  J.temaEfetivo = () => { const t = J.dados.config.tema; return t === 'claro' || t === 'escuro' ? t : claroMQ && claroMQ.matches ? 'claro' : 'escuro'; };
+  J.aplicarTema = () => {
+    const t = J.temaEfetivo(); document.documentElement.setAttribute('data-tema', t);
+    const mt = document.querySelector('meta[name="theme-color"]'); if (mt) mt.setAttribute('content', t === 'claro' ? '#F4F5F7' : '#0A0B0D');
+  };
+  if (claroMQ && claroMQ.addEventListener) claroMQ.addEventListener('change', J.aplicarTema);
 
   /* ---- casca da aplicação ---- */
   const saudacao = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
@@ -55,7 +64,7 @@
     const notif = u.notif ? `<div class="notif-panel" role="dialog" aria-label="Notificações"><header><b>Notificações</b><button class="icon-btn sm" data-act="notif" aria-label="Fechar">${J.svg('x', 16)}</button></header>${alertas.length ? alertas.map((a) => `<button class="notif-i ${a.tipo}" data-act="tab" data-tab="${a.ir}"><span class="ni-ic">${J.svg(a.ic, 16)}</span><span><b>${J.esc(a.t)}</b><small>${J.esc(a.d)}</small></span></button>`).join('') : '<p class="muted pad">Nenhuma notificação agora.</p>'}</div>` : '';
     const bottom = [['visao', 'Início', 'home'], ['lancamentos', 'Lançamentos', 'list'], null, ['jarvis', 'Jarvis', 'spark'], ['mais', 'Mais', 'grid']].map((i) => i
       ? `<button class="bn${(u.tab === i[0] || (i[0] === 'mais' && u.sheet)) ? ' on' : ''}" data-act="${i[0] === 'mais' ? 'sheet' : 'tab'}" data-tab="${i[0]}">${J.svg(i[2], 22)}<span>${i[1]}</span></button>`
-      : `<button class="bn-add" data-act="novo" aria-label="Novo lançamento">${J.svg('plus', 26, 2.4)}</button>`).join('');
+      : `<button class="bn-add" data-act="rapido" aria-label="Lançamento rápido">${J.svg('plus', 26, 2.4)}</button>`).join('');
     const sheet = u.sheet ? `<div class="scrim" data-act="sheet"></div><div class="sheet" role="dialog" aria-label="Todas as seções"><div class="grab"></div>${J.SECOES.map((g) => `<div class="sheet-g"><span class="nav-gt">${g.grupo}</span><div class="sheet-grid">${g.itens.map((i) => `<button class="sheet-i${u.tab === i[0] ? ' on' : ''}" data-act="tab" data-tab="${i[0]}">${J.svg(i[2], 22)}<span>${i[1]}</span></button>`).join('')}</div></div>`).join('')}</div>` : '';
     return `<div class="app">
       <aside class="side"><div class="brand">${LOGO}<div><b>Jarvis</b><small>Finanças</small></div></div><nav aria-label="Seções">${nav}</nav>
@@ -73,6 +82,7 @@
           <footer class="foot">${J.nuvem && J.nuvem.logado() ? 'Seus dados ficam neste aparelho e na sua conta, com backup automático.' : 'Seus dados ficam só neste navegador. Entre na sua conta em Configurações para ter backup automático.'}</footer></main>
       </div>
       <nav class="bottom" aria-label="Navegação">${bottom}</nav>
+      <button class="fab" data-act="rapido" aria-label="Lançamento rápido, por texto ou voz" title="Lançamento rápido">${J.svg('plus', 26, 2.4)}</button>
       ${sheet}${J.modal ? J.modal() : ''}
     </div>`;
   };

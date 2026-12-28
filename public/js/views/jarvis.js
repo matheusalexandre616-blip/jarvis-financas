@@ -7,7 +7,7 @@
 
   J.responder = (q) => {
     const t = q.toLowerCase().trim(), m = J.ui.mes, k = J.doMes(m), ant = J.doMes(J.addMeses(m, -1)), mes = J.mesNome(m).toLowerCase();
-    if (/^\s*(jarvis\s*)?(adicion|lan[cç]|registr|anot|inclu)/.test(t) || /(gastei|paguei|comprei|recebi|ganhei)\s/.test(t) && !/quanto/.test(t)) return 'Não entendi o valor. Tente assim: "adicionar gasto, 30 reais delivery alimentação" ou "recebi 500 de freela".';
+    if (/^\s*(jarvis\s*)?(adicion|lan[cç]|registr|anot|inclu)/.test(t) || /(gastei|paguei|comprei|recebi|ganhei)\s/.test(t) && !/\?|quanto|onde|como|qual|quando|mais/.test(t)) return 'Não entendi o valor. Tente assim: "adicionar gasto, 30 reais delivery alimentação" ou "recebi 500 de freela".';
     if (!k.temDados && !/ajuda|o que voc/.test(t)) return `Ainda não há lançamentos em ${mes}. Comece pelo botão + ou me diga, por exemplo, "recebi 3000 de salário".`;
     const an = J.responderAnalista && J.responderAnalista(t); if (an) return an;
     if (/compar|m[eê]s passado|anterior|subiu|aumentou|caiu|diminuiu/.test(t)) {

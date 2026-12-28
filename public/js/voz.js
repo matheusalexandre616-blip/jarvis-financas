@@ -189,7 +189,7 @@
     const res = J.gravar(it.tipo, r.v), v = r.v, m = res.m; let txt = res.msg;
     if (it.tipo === 'despesa') { const tc = J.soma(J.doMes(m).desp.filter((x) => x.cat === v.cat)); txt = `Anotado: ${J.fmt(v.valor)} em ${J.CAT[v.cat].nome} (${v.desc}), dia ${J.dia(v.data)}, ${v.pag}${v.forma && v.forma !== v.pag ? ` por ${v.forma}` : ''}. ${res.msg.replace(/^Despesa lançada\.\s*/, '')}${tc !== v.valor ? ` Em ${J.mesNome(m).toLowerCase()}, ${J.CAT[v.cat].nome} soma ${J.fmt(tc)}.` : ''}`; }
     else if (it.tipo === 'receita') txt = `Lancei ${J.fmt(v.valor)} como receita (${v.desc}), dia ${J.dia(v.data)}. Recebido em ${J.mesNome(m).toLowerCase()} até agora: ${J.fmt(J.doMes(m).totRec)}.`;
-    if (m !== J.ui.mes) { J.ui.mes = m; txt += ` Mostrando ${J.nomeMes(m).toLowerCase()}.`; }
+    if (m !== J.ui.mes && it.tipo !== 'parcelado' && it.tipo !== 'recorrente') { J.ui.mes = m; txt += ` Mostrando ${J.nomeMes(m).toLowerCase()}.`; }
     return { ok: true, txt: txt.trim(), chave: { despesa: 'd', receita: 'r', transferencia: 't', parcelado: 'p', recorrente: 'f' }[it.tipo] + res.item.id + (it.tipo === 'parcelado' || it.tipo === 'recorrente' ? ':' + m : '') };
   };
 

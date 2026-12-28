@@ -1,51 +1,70 @@
-# Jarvis · Finanças pessoais
+# Jarvis Finance
 
-App de finanças pessoais responsivo, visual **Dark Fintech Premium** (com tema claro opcional). Site estático em HTML, CSS e JavaScript puro, sem build.
+App de finanças pessoais em português, instalável no celular (PWA), com cálculos feitos no aparelho, conta opcional na nuvem e assistente com IA. Site estático em HTML, CSS e JavaScript puro, **sem build e sem dependências**.
 
-## Seções
-- **Visão geral:** saldo disponível, receitas, despesas e saldo projetado (marcado como estimativa), comparação com o mês anterior, indicadores, fluxo de caixa, despesas por categoria (clique para ver os lançamentos), evolução do saldo, próximas contas e vencidas, faturas, metas, orçamento, últimas movimentações e o painel do Jarvis.
-- **Lançamentos:** tabela com busca, filtros (tipo, categoria, conta, status) e paginação.
-- **Receitas** e **Despesas:** previsto x recebido, fixos, variáveis e parcelas.
-- **Assinaturas e recorrentes:** total fixo por mês, só assinaturas e projeção anual (estimativa). Detecta entre os gastos variáveis a cobrança que aparece uma vez por mês, em meses seguidos (3, ou 2 na categoria Assinaturas) e com até 20% de diferença, e sugere transformar em gasto fixo.
-- **Contas bancárias:** saldo por conta (saldo inicial + recebido − despesas pagas) e resumo por conta/banco.
-- **Cartões de crédito:** fatura do mês, uso do limite, marcar fatura como paga, faturas previstas dos próximos meses e limite tomado pelas parcelas futuras.
-- **Parcelamentos:** quanto da renda prevista já está comprometido mês a mês e quando cada parcela termina.
-- **Dívidas** (contas atrasadas com juros, taxa ao mês e mínimo), com **simulador de quitação**: avalanche (maior juros primeiro) x bola de neve (menor dívida primeiro), mostrando prazo, juros pagos e a ordem.
-- **Fluxo de caixa:** projeção dia a dia para 30, 60 ou 90 dias (estimativa), partindo do saldo das contas e do que já entrou e saiu no mês; receitas previstas entram na data, contas não pagas saem no vencimento (vencidas contam hoje) e compras em cartão cadastrado saem no vencimento da fatura. Avisa o dia em que o saldo fica negativo.
-- **Planejamento mensal:** orçamento por categoria, próximas contas, vencidas e faturas.
-- **Metas financeiras:** **reserva de emergência** (3, 6 ou 12 meses dos gastos fixos, com meses de fôlego), metas com barra de progresso, quanto guardar por mês até a data, selo e confete ao bater, simulador e opções de investimento.
-- **Relatórios:** ano mês a mês, categorias, fixos x variáveis x parcelas, comparativo com o mês anterior (só se ele tiver receitas lançadas) e exportação em Excel, PDF e CSV.
-- **Assistente Jarvis IA:** regras locais que leem só os seus lançamentos ("gastei 45 no mercado", "quanto sobrou?", "compare com o mês passado"). Tem **comando de voz**: o botão de microfone usa o reconhecimento de fala do próprio navegador (Web Speech API, pt-BR) para frases como "Jarvis, adicionar gasto, 30 reais delivery alimentação" ou "Jarvis, adicionar receita 10,00"; antes de salvar, o Jarvis mostra valor, descrição e categoria para confirmar. Funciona no Chrome, Edge e Safari; o áudio é transcrito pelo serviço do navegador (Google ou Apple), e só o texto fica no app.
-- **Lançamento rápido:** o botão + flutuante aceita uma frase escrita ou falada, com confirmação antes de salvar, ou abre o formulário.
-- **Configurações:** nome, tema (automático, claro ou escuro), modo discreto, backup e importação, e **notificações no celular**.
+## O que tem
+| Área | Telas |
+|---|---|
+| Geral | **Início** (17 blocos que você liga, desliga e reordena; período de 1 a 12 meses ou ano), **Extrato** (busca e filtros), **Calendário** (mês, semana, dia, próximos 7/15/30 dias), Receitas, Despesas |
+| Inteligência | **Assistente**, **Saúde financeira** (nota de 0 a 100 com critérios abertos), **Futuro financeiro** (30 dias a 12 meses, 3 cenários, premissas editáveis), **Radar de despesas** |
+| Patrimônio | Contas e transferências, **Cartões** (fechamento, vencimento, limite, faturas), Parcelamentos, Assinaturas e recorrentes, Dívidas |
+| Planejar | Orçamento por categoria, Fluxo de caixa, **Metas** (contribuições, ritmo, simulação), **Relatórios** (12 tipos em PDF, Excel e CSV) |
+| Sua conta | Notificações, Histórico de alterações (restaura o que foi excluído), Configurações |
 
-## App instalável e notificações
-- `manifest.webmanifest` + `sw.js` (service worker): o Jarvis pode ser instalado na Tela de Início e abre sem internet (rede primeiro, cópia em cache como reserva).
-- `js/notif.js`: avisos calculados no próprio aparelho a partir dos lançamentos: contas a vencer (no dia ou até 5 dias antes) e vencidas, orçamento da categoria a 80% e estourado, mês fechando no vermelho (estimativa) e lembrete semanal de backup. Cada aviso sai uma vez só; no modo discreto os valores ficam fora da notificação.
-- No iPhone (iOS 16.4+), notificações só funcionam com o app instalado pela opção **Adicionar à Tela de Início** do Safari.
-- Sem servidor, os avisos saem quando o app está aberto ou volta para a tela. O `sw.js` já trata o evento `push` para quando houver um backend de Web Push.
+Regras do produto: nada é inventado (sem lançamentos, a tela fica vazia), estimativa sempre aparece marcada, e nada é gravado, alterado ou excluído sem a pessoa confirmar. O app **não se conecta a bancos** e não movimenta dinheiro.
 
-Regra de cálculo: saldo do mês = recebido − (fixos + variáveis + parcelas). Nada é inventado: sem lançamentos, o app mostra estados vazios. Estimativas e simulações são sempre sinalizadas.
+## Arquitetura
+```
+public/              site publicado no Render
+  index.html         ordem dos scripts e política de segurança (CSP)
+  styles.css         design system: variáveis no topo, componentes por seção
+  sw.js              abre sem internet, recebe Web Push (ao mudar arquivos, suba VERSAO)
+  js/
+    util, categorias, store        formatos, categorias, dados (validação, migração, histórico, backup)
+    calc, planos, analista         mês, faturas, saldos, metas, recorrentes, raio-X
+    inteligencia, relatorios       períodos, saúde, futuro, calendário, radar, busca, 12 relatórios
+    operacoes, forms, anexos       validar, gravar, excluir; formulários; fotos e PDFs (IndexedDB)
+    voz, ferramentas, ia           entende frases; ferramentas que a IA pede; conversa com o servidor
+    ui, charts, notif, nuvem, app  estrutura e componentes, gráficos, avisos, conta, eventos
+    views/                         uma tela (ou grupo) por arquivo
+supabase/
+  migrations/                      esquema do banco, em ordem de data; pode rodar mais de uma vez
+  functions/enviar-lembretes       Web Push às 10h
+  functions/jarvis-ia              conversa com a API da Anthropic
+tests/                             npm test
+```
+- **Valores** são somados em centavos; as parcelas sempre fecham o total da compra. Datas usam o fuso do aparelho e os avisos do servidor, o de Brasília.
+- **Dados:** `localStorage` (`jarvis-financas-v2`) e, com login, a tabela `cofres` (um documento por pessoa, com RLS). A gravação confere a versão: se outro aparelho mudou antes, o app pergunta qual manter. O servidor guarda uma versão por dia, das últimas 30.
+- **IA:** o app manda a pergunta; o modelo pede ferramentas; o app calcula **no aparelho** e devolve só aquele resultado. As ferramentas são de leitura; as de mudança só mostram um cartão de confirmação. Sem a IA, as mesmas perguntas são respondidas por regras locais.
+- **Erros** ficam registrados só no aparelho (Histórico de alterações), sem valores nem descrições.
 
-## Conta, nuvem e avisos às 10h
-- **Banco online (Supabase, São Paulo):** com login (e-mail e senha), os dados ficam no aparelho e numa cópia na conta (`cofres`, um JSON por usuário, protegido por RLS: cada um só lê os próprios dados). Cada mudança sincroniza em 2 segundos; ao abrir o app em outro aparelho, os dados vêm da conta. Conflitos perguntam qual versão manter.
-- **Avisos com o app fechado (Web Push):** o app calcula a agenda dos próximos 45 dias (contas e faturas que vencem: aviso às 10h de Brasília no dia, opcionalmente dias antes, e no dia seguinte se não foi marcada como paga; contas vencidas; véspera do saldo negativo) e manda para `lembretes`. A função `supabase/functions/enviar-lembretes`, chamada a cada 10 minutos pelo `pg_cron`, envia o que chegou na hora. Marcou como paga, a agenda é refeita e o aviso some.
-- Esquema do banco: `supabase/migrations/20261226_jarvis_inicial.sql`. A chave privada VAPID fica só no servidor (`segredo.ts`, fora do repositório).
+## Rodar e testar
+```
+npm test              # Node 20 ou mais novo
+npx serve public      # abre o app em http://localhost:3000
+```
 
-## Analista financeiro
-No Assistente Jarvis, o **raio-X do mês**: quanto dá para gastar por dia até o fim do mês, regra 50/30/20 com o seu real, parcelas sobre a renda, dívidas em aberto, ritmo de cada categoria contra o limite (estimativa) e recomendações em ordem de prioridade. No chat: "quanto posso gastar por dia?" e "raio-x do mês".
+## Publicar
+Render, site estático: diretório `public`, sem comando de build. Depois do merge na `main`, use **Manual Deploy** se o deploy não começar sozinho.
 
-## Testes
-`npm test` roda os testes dos cálculos (`tests/*.test.js`): mês, parcelas, saldo de conta, fatura, fluxo projetado, simulador de dívidas, reserva, analista e agenda de avisos. Rodam também no GitHub Actions a cada push.
+## Ativar o servidor (Supabase)
+1. **Banco:** no SQL Editor, rode os arquivos de `supabase/migrations/` na ordem do nome. Não apagam dados.
+2. **Avisos às 10h:** publique `enviar-lembretes` com `segredo.ts` (`export const VAPID_PRIVADA = "..."`), que não vai para o repositório.
+3. **Conta:** crie a sua conta no app, em Configurações, **antes** do passo 4. O e-mail é confirmado na hora, então a lista só deve ter e-mails que já têm dono.
+4. **IA:** publique `jarvis-ia` e cadastre em Edge Functions > Secrets:
 
-## Dados
-Ficam no navegador (localStorage, chave `jarvis-financas-v2`) e, com login, também na conta. Ao atualizar para a versão 4 uma cópia dos dados antigos é guardada automaticamente. Use Configurações > Exportar/Importar backup. **Dados reais nunca vão para este repositório.**
+| Segredo | Para quê |
+|---|---|
+| `ANTHROPIC_API_KEY` | chave da API (obrigatório) |
+| `IA_EMAILS` | e-mails liberados, separados por vírgula (obrigatório; sem ele ninguém usa) |
+| `IA_MODELO` | opcional, padrão `claude-opus-5-6`, que exige retenção de dados de 30 dias na Anthropic |
+| `IA_LIMITE_DIA` | opcional, padrão 60 perguntas por pessoa |
 
-## Código
-`public/js/`: `util.js` (formatos, ícones), `store.js` (armazenamento e backup), `calc.js` (cálculos), `planos.js` (metas, recorrentes, compromissos, comparativo, gastos por dia), `charts.js` (gráficos SVG), `festa.js` (confete e selo), `exportar.js` (Excel e PDF sem biblioteca externa), `ui.js` (estrutura e navegação), `views/*.js` (telas), `voz.js` (entende comandos de lançamento e o microfone), `analista.js` (raio-X e recomendações), `notif.js` (notificações e agenda de avisos), `nuvem.js` (login, sincronização e Web Push), `app.js` (eventos).
+5. **Recuperar senha:** em Authentication > URL Configuration, coloque o endereço do app em Site URL e Redirect URLs.
 
-## Rodar localmente
-Abra `public/index.html` no navegador, ou rode `npx serve public`.
+## O que depende de fora ou tem limite conhecido
+- No iPhone, notificação só funciona com o app na Tela de Início (iOS 16.4+), e a voz usa o microfone do teclado, por limite do Safari.
+- E-mail e WhatsApp não estão integrados, por isso não aparecem como canal.
+- Anexos ficam só no aparelho e não entram no backup nem na nuvem.
 
-## Deploy
-Render, site estático: diretório de publicação `public`, sem comando de build.
+**Dados reais nunca vão para este repositório.** Os testes usam só dados fictícios.

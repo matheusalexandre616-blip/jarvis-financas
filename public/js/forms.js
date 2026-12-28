@@ -35,12 +35,12 @@
     const t = o ? o.tipo : md.tipo || 'despesa', editando = !!o && !md.dup, v = valoresDe(md); md.v = v;
     const req = 'required maxlength="160" autocomplete="off"';
     const seg = o ? '' : `<div class="seg seg-r" role="group" aria-label="Tipo de lançamento">${TIPOS.map((s) => `<button type="button" class="${t === s[0] ? 'on' : ''}" data-act="mtipo" data-tipo="${s[0]}" aria-pressed="${t === s[0]}">${s[1]}</button>`).join('')}</div>`;
-    const desc = (ph, rot) => J.campo(rot || 'Descrição', J.inp('desc', `${req} placeholder="${ph}" value="${J.esc(v.desc || '')}"`), 'full');
+    const desc = (ph, rot) => J.campo(rot || 'Descrição', J.inp('desc', `${req} data-input="lancnome" placeholder="${ph}" value="${J.esc(v.desc || '')}"`), 'full');
     const valor = (rot) => J.campo(rot || 'Valor (R$)', J.money('valor', v.valor, true));
     const data = (rot) => J.campo(rot || 'Data', `<input name="data" type="date" required value="${v.data || ''}">`);
-    const cat = J.campo('Categoria', J.selCat('cat', v.cat || 'mercado')), conta = (rot) => J.campo(rot || 'Conta ou cartão', J.selConta('pag', v.pag, 'data-muda="conta"'));
+    const cat = J.campo('Categoria', J.selCat('cat', v.cat || 'outros', 'data-muda="lanccat"')), conta = (rot) => J.campo(rot || 'Conta ou cartão', J.selConta('pag', v.pag, 'data-muda="conta"'));
     const noCartao = J.ehCartao(v.pag), forma = noCartao ? '' : J.campo('Forma de pagamento', `<select name="forma">${J.opts([['', 'Não informar']].concat(J.FORMAS.filter((f) => f !== 'Cartão de crédito').map((f) => [f, f])), v.forma)}</select>`);
-    const ident = (rot, ph) => J.campo(rot, J.inp('ident', `maxlength="80" autocomplete="off" list="idents" placeholder="${ph}" value="${J.esc(v.ident || '')}"`));
+    const ident = (rot, ph) => J.campo(rot, J.inp('ident', `maxlength="80" data-input="lancnome" autocomplete="off" list="idents" placeholder="${ph}" value="${J.esc(v.ident || '')}"`));
     const extra = J.campo('Observações', `<textarea name="obs" maxlength="500" rows="2" placeholder="Opcional">${J.esc(v.obs || '')}</textarea>`, 'full') + (J.anexos.suportado() ? `<div class="fld full"><span>Anexos</span><div id="anx" class="anx" data-dono="${editando ? `${o.lista}:${o.item.id}` : ''}"></div><label class="btn ghost sm anx-b">${J.svg('clip', 16)} Juntar foto ou PDF<input type="file" name="anexo" accept="image/*,application/pdf" multiple hidden></label><small>Até 10 MB cada. Ficam só neste aparelho.</small></div>` : '');
     let c = '';
     if (t === 'despesa') c = valor() + data('Data ou vencimento') + desc('Ex.: Compras da semana') + cat + ident('Identificação', 'Loja ou pessoa') + conta() + forma + (J.cartaoDe(v.pag) ? `<p class="muted sm full">${J.svg('card', 14)} Entra na fatura do ${J.esc(v.pag)} pelo dia de fechamento.</p>` : J.tgl('pago', 'Já está pago', v.pago)) + extra;
@@ -69,6 +69,12 @@
     if (o.recebido === '') delete o.recebido; else if (o.recebido != null) o.recebido = J.parse(o.recebido);
     if (o.escopo) md.escopo = o.escopo; md.v = Object.assign({}, md.v, o);
   };
+  /* a categoria acompanha o nome digitado até a pessoa escolher uma */
+  J.digitou.lancnome = (el) => {
+    const md = u.modal, f = el.form, s = f && f.elements.cat; if (!s || !md || md.ch || md.catEscolhida) return;
+    const c = J.adivinhaCat(`${f.elements.desc.value} ${f.elements.ident ? f.elements.ident.value : ''}`); if ([...s.options].some((o) => o.value === c)) s.value = c;
+  };
+  J.escolheu.lanccat = () => { u.modal.catEscolhida = true; };
   J.acoes.mtipo = (b) => { J.guardarForm(); u.modal.tipo = b.getAttribute('data-tipo'); };
   J.acoes.mkind = (b) => { J.guardarForm(); u.modal.v.kind = b.getAttribute('data-v'); };
   J.acoes.mais = () => { J.fecharModal(); u.modal = { nome: 'mais' }; u.pendente = null; u.vozErro = ''; u.sheet = false; };
@@ -98,7 +104,7 @@
     if (u.modal !== md) return false;
     const snap = J.foto(), res = J.gravar(tipo, r.v, { id: editando ? o.item.id : 0, escopo: x.escopo || 'todos', m: o ? o.m : 0, pagoPrimeiro: x.pagoPrimeiro, anx: arqs.length ? ((editando && o.item.anx) || 0) + arqs.length : null });
     let msg = res.msg;
-    if (res.m && res.m !== u.mes && !editando) { u.mes = res.m; msg += ` Mostrando ${J.nomeMes(res.m).toLowerCase()}.`; }
+    if (res.m && res.m !== u.mes && !editando && tipo !== 'parcelado' && tipo !== 'recorrente') { u.mes = res.m; msg += ` Mostrando ${J.nomeMes(res.m).toLowerCase()}.`; }
     u.modal = null; J.mudou(msg, snap);
     if (arqs.length) J.anexos.guardar(`${J.LISTA_DE[tipo]}:${res.item.id}`, arqs).catch(() => J.toast('O lançamento foi salvo, mas o anexo não coube neste aparelho.'));
     return false;

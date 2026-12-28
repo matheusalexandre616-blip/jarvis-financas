@@ -16,7 +16,7 @@
 
   let ultimoModal = null, foco = null;
   J.render = () => {
-    J.aplicarTema();
+    J.aplicarTema(); if (u.sheet || u.pendente || (u.modal && !ultimoModal)) J.fecharToast();
     const y = window.scrollY, ativo = document.activeElement, eraModal = !!ultimoModal;
     if (u.modal && !eraModal && ativo && ativo.getAttribute) foco = ativo.getAttribute('data-act') ? [ativo.getAttribute('data-act'), ativo.getAttribute('data-ch') || ativo.getAttribute('data-id') || ativo.getAttribute('data-tab')] : null;
     const rolM = u.modal && u.modal === ultimoModal && $('.modal') ? $('.modal').scrollTop : 0;

@@ -2,9 +2,6 @@
    Só fatos dos seus lançamentos; o que é projeção vem marcado como estimativa. */
 'use strict';
 (function (J) {
-  /* Necessidades: o que mantém a casa funcionando. Desejos: o resto. */
-  J.NECESSIDADES = ['moradia', 'alimentacao', 'transporte', 'saude', 'educacao'];
-
   J.analise = (m) => {
     m = m || J.MES_ATUAL;
     const k = J.doMes(m), atual = m === J.MES_ATUAL, D = J.dados;
@@ -20,10 +17,10 @@
     const ritmo = [];
     if (atual && J.HOJE_DIA >= 5) {
       J.CATS.forEach((c) => {
-        const orc = J.orcamento(c.id); if (!orc) return;
-        const varHoje = J.soma(k.vari.filter((d) => d.cat === c.id && d.data <= J.HOJE));
-        const fixos = J.soma(k.fix.concat(k.parc).filter((d) => d.cat === c.id));
-        const varMes = J.soma(k.vari.filter((d) => d.cat === c.id));
+        const orc = J.orcamento(c.id), dela = (d) => d.cat === c.id || J.CAT[d.cat].pai === c.id; if (!orc) return;
+        const varHoje = J.soma(k.vari.filter((d) => dela(d) && d.data <= J.HOJE));
+        const fixos = J.soma(k.fix.concat(k.parc).filter(dela));
+        const varMes = J.soma(k.vari.filter(dela));
         const proj = J.r2(Math.max(varMes, varHoje / J.HOJE_DIA * dm) + fixos);
         if (proj > orc) ritmo.push({ c, orc, proj, gasto: J.r2(varMes + fixos), excesso: J.r2(proj - orc) });
       });
@@ -68,7 +65,7 @@
       <div class="box"><span class="lbl">Parcelas sobre a renda</span><b class="num ${a.comprParc > 30 ? 'v-out' : ''}">${J.pct(a.comprParc)}</b><small class="muted">referência: até 30%</small></div>
       <div class="box"><span class="lbl">Dívidas em aberto</span><b class="num ${a.divTotal ? 'v-out' : ''}">${J.fmt(a.divTotal)}</b><small class="muted">${a.divTotal ? `${(Math.round(a.divTotal / a.renda * 10) / 10).toLocaleString('pt-BR')}x a renda do mês` : 'nenhuma registrada'}</small></div></div>`;
     const regra = `<div class="rx-regra">${barra('Necessidades', r.necess, r.pNecess, 50, r.pNecess > 50)}${barra('Desejos', r.desejos, r.pDesejos, 30, r.pDesejos > 30)}${barra('Sobra', r.sobra, r.pSobra, 20, r.pSobra < 20)}</div>
-      <p class="muted sm">Renda do mês: ${J.fmt(a.renda)} (prevista). Necessidades = moradia, alimentação, transporte, saúde e educação. Parcelas entram na categoria da compra.</p>`;
+      <p class="muted sm">Renda do mês: ${J.fmt(a.renda)} (prevista). Necessidades = moradia, mercado, açougue, padaria, transporte, combustível, saúde e educação. Parcelas entram na categoria da compra.</p>`;
     const recs = a.recs.length ? `<ul class="rx-recs">${a.recs.map((x) => `<li class="${x.tom}"><button data-act="tab" data-tab="${x.ir}"><b>${J.esc(x.t)}</b><span>${J.esc(x.d)}</span></button></li>`).join('')}</ul>` : '<p class="muted">Nada pedindo atenção agora. Continue lançando tudo.</p>';
     return `${topo}<h3 class="sub">Regra 50/30/20</h3>${regra}<h3 class="sub">O que eu faria agora</h3>${recs}`;
   };

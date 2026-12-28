@@ -1,4 +1,4 @@
-/* Jarvis Finanças · exportação em planilha (.xlsx) e relatório em PDF, montados no próprio aparelho, sem biblioteca externa */
+/* Jarvis Finance · exportação em planilha (.xlsx) e relatório em PDF, montados no próprio aparelho, sem biblioteca externa */
 'use strict';
 (function (J) {
   const utf8 = (s) => new TextEncoder().encode(s);
@@ -48,7 +48,7 @@
       { nome: `Resumo ${ano}`, larg: [14, 15, 15, 15, 15, 15, 15], linhas: [['Mês', 'Recebido', 'Fixos', 'Variáveis', 'Parcelas', 'Despesas', 'Saldo']].concat(meses.filter((r) => r.temDados).map((r) => [J.mesNome(r.m), r.totRec, r.totFix, r.totVar, r.totParc, r.totDesp, r.saldo])) },
       { nome: 'Lançamentos', larg: [12, 18, 34, 18, 22, 15, 16, 12], linhas: [['Data', 'Tipo', 'Descrição', 'Categoria', 'Conta / banco', 'Previsto', 'Recebido / pago', 'Status']].concat(lanc) }
     ];
-    if (D.parcelas.length) abas.push({ nome: 'Parcelamentos', larg: [34, 22, 15, 10, 15, 16, 16], linhas: [['Compra', 'Cartão / conta', 'Total', 'Parcelas', 'Valor da parcela', 'Começa', 'Termina']].concat(D.parcelas.map((p) => [p.desc, p.pag || '', p.total, { n: p.n }, J.r2(p.total / p.n), J.nomeMes(p.inicio), J.nomeMes(J.addMeses(p.inicio, p.n - 1))])) });
+    if (D.parcelas.length) abas.push({ nome: 'Parcelamentos', larg: [34, 22, 15, 10, 15, 16, 16], linhas: [['Compra', 'Cartão / conta', 'Total', 'Parcelas', 'Valor da parcela', 'Começa', 'Termina']].concat(D.parcelas.map((p) => [p.desc, p.pag || '', p.total, { n: p.n }, J.valorParcela(p, p.n), J.nomeMes(p.inicio), J.nomeMes(J.addMeses(p.inicio, p.n - 1))])) });
     if (D.metas.length) abas.push({ nome: 'Metas', larg: [30, 15, 15, 15, 18, 18], linhas: [['Meta', 'Alvo', 'Guardado', 'Falta', 'Prazo', 'Guardar por mês']].concat(D.metas.map((g) => { const p = J.planoMeta(g); return [g.nome, g.alvo, g.guardado, p.falta, g.prazo ? J.nomeMes(g.prazo) : '', p.porMes || '']; })) });
     return abas;
   };
@@ -115,9 +115,9 @@
 
   /* Relatório do mês. Mostra os valores mesmo no modo discreto, porque foi pedido por você. */
   J.montarPDF = (m) => {
-    const k = J.doMes(m), D = J.dados, R = J.fmtReal, P = novoPDF(`Jarvis Finanças · gerado em ${J.dia(J.HOJE)}/${J.HOJE.slice(0, 4)}`), M = P.M;
+    const k = J.doMes(m), D = J.dados, R = J.fmtReal, P = novoPDF(`Jarvis Finance · gerado em ${J.dia(J.HOJE)}/${J.HOJE.slice(0, 4)}`), M = P.M;
     P.desce(12); P.texto(`Relatório de ${J.nomeMes(m).toLowerCase()}`, M, 20, { b: true }); P.desce(16);
-    P.texto(D.config.nome ? `Jarvis Finanças · ${D.config.nome}` : 'Jarvis Finanças', M, 10, { cor: [107, 114, 128] }); P.desce(8);
+    P.texto(D.config.nome ? `Jarvis Finance · ${D.config.nome}` : 'Jarvis Finance', M, 10, { cor: [107, 114, 128] }); P.desce(8);
     P.titulo('Resumo');
     const linhas = [['Recebido', R(k.totRec)], ['Gastos fixos', R(k.totFix)], ['Gastos variáveis', R(k.totVar)], ['Parcelas', R(k.totParc)], ['Total de despesas', R(k.totDesp)], ['Saldo do mês (recebido - despesas)', R(k.saldo)]];
     if (k.aReceber) linhas.push(['Ainda a receber', R(k.aReceber)]); if (k.totPend) linhas.push(['Ainda a pagar (já incluído nas despesas)', R(k.totPend)]);
@@ -149,6 +149,26 @@
     if (movs.length) P.tabela([['Data', 42], ['Descrição', 155], ['Categoria', 85], ['Conta', 90], ['Valor', 80, true], ['Status', 55, true]], movs.map((l) => [J.dia(l[0])].concat(l.slice(1))));
     else P.nota('Nenhum lançamento neste mês.');
     return P.fim();
+  };
+
+  /* ---- Relatório genérico (o mesmo da tela): PDF, Excel e CSV com os valores reais ---- */
+  const cel = (v, tipo) => (v == null || v === '' ? '' : tipo === 'm' ? J.fmtReal(v) : tipo === 'd' ? `${J.dia(v)}/${v.slice(0, 4)}` : tipo === 'p' ? J.pct(v) : String(v));
+  J.textoCelula = cel;
+  J.relatorioPDF = (r) => {
+    const P = novoPDF(`Jarvis Finance · gerado em ${J.dia(J.HOJE)}/${J.HOJE.slice(0, 4)}`);
+    P.desce(12); P.texto(r.titulo, P.M, 20, { b: true }); P.desce(16); P.texto(`${r.periodo}${J.dados.config.nome ? ` · ${J.dados.config.nome}` : ''}${r.filtro ? ` · ${r.filtro}` : ''}`, P.M, 10, { cor: [107, 114, 128] }); P.desce(8);
+    if (r.kpis.length) { P.titulo('Indicadores'); P.tabela([['Item', 340], ['Valor', P.util - 340, true]], r.kpis.map((k) => [k[0], typeof k[1] === 'number' ? J.fmtReal(k[1]) : k[1]])); }
+    P.titulo('Detalhes'); const pesos = r.cols.map((c) => ({ t: 2.4, m: 1.4, d: 1, p: 0.8, n: 0.8 }[c[1]])), tot = pesos.reduce((a, b) => a + b, 0);
+    if (r.linhas.length) P.tabela(r.cols.map((c, i) => [c[0], P.util * pesos[i] / tot, c[1] !== 't' && c[1] !== 'd']), r.linhas.map((l) => l.map((v, i) => cel(v, r.cols[i][1])))); else P.nota('Nenhum dado no período.');
+    if (r.nota) P.nota(r.nota); return P.fim();
+  };
+  J.relatorioXLSX = (r) => J.montarXLSX([{ nome: 'Relatório', larg: r.cols.map((c) => (c[1] === 't' ? 32 : 16)), linhas: [r.cols.map((c) => c[0])].concat(r.linhas.map((l) => l.map((v, i) => (v == null || v === '' ? '' : r.cols[i][1] === 'd' ? { d: v } : r.cols[i][1] === 'n' ? { n: v } : r.cols[i][1] === 'p' ? J.pct(v) : v)))) }, { nome: 'Indicadores', larg: [38, 20], linhas: [['Item', 'Valor'], ['Período', r.periodo]].concat(r.kpis.map((k) => [k[0], k[1]])) }]);
+  /* Texto que começa com = + - @ viraria fórmula na planilha: sai com um apóstrofo na frente */
+  const csvTxt = (v) => { v = String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[";\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+  J.montarCSV = (cols, linhas) => '\ufeff' + [cols.map((c) => csvTxt(c[0]))].concat(linhas.map((l) => l.map((v, i) => (v == null || v === '' ? '' : cols[i][1] === 'm' ? v.toFixed(2).replace('.', ',') : cols[i][1] === 'p' ? (Math.round(v * 10) / 10).toString().replace('.', ',') : cols[i][1] === 'd' ? `${J.dia(v)}/${v.slice(0, 4)}` : csvTxt(v))))).map((l) => l.join(';')).join('\r\n');
+  J.exportarRelatorio = (r, f) => {
+    const nome = `jarvis-${J.semAcento(r.titulo).replace(/[^a-z0-9]+/g, '-')}-${r.de}-a-${r.ate}.${f}`, ok = (p) => p.then((x) => { if (x) J.toast(`${f === 'pdf' ? 'PDF' : f === 'csv' ? 'CSV' : 'Planilha'} pronta.`.replace('PDF pronta', 'PDF pronto').replace('CSV pronta', 'CSV pronto')); return false; });
+    return ok(f === 'pdf' ? J.baixar(nome, J.relatorioPDF(r), 'application/pdf') : f === 'csv' ? J.baixar(nome, J.montarCSV(r.cols, r.linhas), 'text/csv;charset=utf-8') : J.baixar(nome, J.relatorioXLSX(r), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
   };
 
   /* ---- Entrega do arquivo: no iPhone abre a folha de compartilhar (Salvar em Arquivos, WhatsApp, e-mail); no resto, baixa ---- */

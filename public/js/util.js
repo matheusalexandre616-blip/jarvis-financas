@@ -4,22 +4,16 @@ window.J = window.J || {};
 
 (function (J) {
   const pad = (n) => (n < 10 ? '0' : '') + n;
-  const agora = new Date();
-  J.HOJE = `${agora.getFullYear()}-${pad(agora.getMonth() + 1)}-${pad(agora.getDate())}`;
-  J.HOJE_DIA = agora.getDate();
-  J.MES_ATUAL = J.HOJE.slice(0, 7);
+  /* "Hoje" no fuso do aparelho. Devolve true se o dia virou (o app instalado pode ficar dias aberto). */
+  J.atualizarHoje = () => {
+    const agora = new Date(), antes = J.HOJE;
+    J.HOJE = `${agora.getFullYear()}-${pad(agora.getMonth() + 1)}-${pad(agora.getDate())}`;
+    J.HOJE_DIA = agora.getDate();
+    J.MES_ATUAL = J.HOJE.slice(0, 7);
+    return !!antes && antes !== J.HOJE;
+  };
+  J.atualizarHoje();
 
-  J.CATS = [
-    { id: 'moradia', nome: 'Moradia', cor: '#60A5FA' },
-    { id: 'alimentacao', nome: 'Alimentação', cor: '#34D399' },
-    { id: 'transporte', nome: 'Transporte', cor: '#FBBF24' },
-    { id: 'saude', nome: 'Saúde', cor: '#F472B6' },
-    { id: 'lazer', nome: 'Lazer', cor: '#A78BFA' },
-    { id: 'educacao', nome: 'Educação', cor: '#22D3EE' },
-    { id: 'assinaturas', nome: 'Assinaturas', cor: '#FB923C' },
-    { id: 'outros', nome: 'Outros', cor: '#94A3B8' }
-  ];
-  J.CAT = {}; J.CATS.forEach((c) => { J.CAT[c.id] = c; });
   J.TIPOS_REC = ['Salário', 'Décimo terceiro', 'Vale-refeição', 'Freelance', 'Vendas', 'Rendimentos', 'Aluguel recebido', 'Outros'];
   J.CONTAS_PADRAO = ['Conta corrente', 'Santander', 'Bradesco', 'Nubank', 'Itaú', 'Banco do Brasil', 'Caixa', 'Inter', 'Cartão de crédito', 'Cartão de débito', 'Pix', 'Dinheiro', 'Vale-refeição', 'Vale RC', 'Outra'];
   J.MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -33,7 +27,7 @@ window.J = window.J || {};
   J.mesNome = (m) => J.MESES[+m.slice(5, 7) - 1];
   J.curtoMes = (m) => J.MESES[+m.slice(5, 7) - 1].slice(0, 3);
   J.dataNoMes = (m, dia) => `${m}-${pad(Math.min(Math.max(1, dia), J.diasNoMes(m)))}`;
-  J.dataPadrao = (m) => (m === J.MES_ATUAL ? J.HOJE : J.dataNoMes(m, 1));
+  J.dataPadrao = (m) => (m >= J.MES_ATUAL ? J.HOJE : J.dataNoMes(m, 1)); /* olhando um mês passado, sugere o dia 1 dele */
   J.dia = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
   J.addDias = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
   J.diasAte = (d) => Math.round((new Date(d + 'T12:00') - new Date(J.HOJE + 'T12:00')) / 864e5);
@@ -58,8 +52,13 @@ window.J = window.J || {};
     const n = parseFloat(s); return isNaN(n) ? 0 : Math.round(n * 100) / 100;
   };
   J.r2 = (n) => Math.round(n * 100) / 100;
-  J.soma = (l) => J.r2(l.reduce((a, x) => a + x.valor, 0));
-  J.somaRec = (l) => J.r2(l.reduce((a, x) => a + x.recebido, 0));
+  /* somas em centavos inteiros: nenhum erro de arredondamento acumulado */
+  J.cent = (n) => Math.round((+n || 0) * 100);
+  J.soma = (l) => l.reduce((a, x) => a + J.cent(x.valor), 0) / 100;
+  J.somaRec = (l) => l.reduce((a, x) => a + J.cent(x.recebido), 0) / 100;
+  J.semAcento = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  J.dataLonga = (d) => `${+d.slice(8, 10)} de ${J.MESES[+d.slice(5, 7) - 1].toLowerCase()} de ${d.slice(0, 4)}`;
+  J.plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
   J.porData = (a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0);
   J.variacao = (atual, ant) => (ant != null && ant !== 0 ? (atual - ant) / Math.abs(ant) * 100 : null);
 
@@ -98,7 +97,16 @@ window.J = window.J || {};
     download: 'M12 4v11M7 10l5 5 5-5M4 20h16',
     repeat: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
     file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6',
-    upload: 'M12 20V9M7 14l5-5 5 5M4 4h16'
+    upload: 'M12 20V9M7 14l5-5 5 5M4 4h16',
+    swap: 'M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7',
+    heart: 'M12 20.5S3.5 15.6 3.5 9.4A4.6 4.6 0 0 1 12 6.9a4.6 4.6 0 0 1 8.5 2.5c0 6.2-8.5 11.1-8.5 11.1z',
+    radar: 'M12 12l6-6M12 21a9 9 0 1 1 9-9M12 17a5 5 0 1 1 5-5M12 12h.01',
+    copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+    clip: 'M20 11.5 12 19.5a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17a1.7 1.7 0 0 1-2.4-2.4L15 7',
+    sliders: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h9M17 18h3M15 4v4M9 10v4M15 16v4',
+    undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+    lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+    keyb: 'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M8 14h8'
   };
   J.svg = (nome, size, w) => `<svg width="${size || 20}" height="${size || 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w || 1.75}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${J.ICON[nome] || nome}"/></svg>`;
 })(window.J);

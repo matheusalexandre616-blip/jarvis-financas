@@ -1,116 +1,117 @@
-/* Jarvis Finanças · Lançamentos, Receitas, Despesas e o formulário de novo lançamento */
+/* Jarvis Finance · Extrato (busca e filtros), Receitas e Despesas */
 'use strict';
 (function (J) {
-  J.views = J.views || {};
-  const POR_PAGINA = 10;
+  const u = J.ui, POR_PAGINA = 25;
+  J.tipoDe = (t) => (t.origem === 'transf' ? 'transferencia' : J.ehRec(t) ? 'receita' : t.origem === 'fixa' ? 'fixa' : t.origem === 'parcela' ? 'parcela' : 'variavel');
+  const nomeDia = (d) => { const n = J.diasAte(d); return n === 0 ? 'Hoje' : n === -1 ? 'Ontem' : n === 1 ? 'Amanhã' : `${J.DIAS_SEMANA[new Date(d + 'T12:00').getDay()].replace('-feira', '')}, ${+d.slice(8, 10)} de ${J.MESES[+d.slice(5, 7) - 1].toLowerCase()}${d.slice(0, 4) !== J.HOJE.slice(0, 4) ? ` de ${d.slice(0, 4)}` : ''}`; };
 
-  const tipoDe = (t) => (t.origem === 'receita' || t.kind === 'rec' ? 'receita' : t.origem === 'fixa' ? 'fixa' : t.origem === 'parcela' ? 'parcela' : 'variavel');
-  const acoes = (t) => {
-    const tp = tipoDe(t);
-    if (tp === 'receita') return `<button class="icon-btn sm" data-act="receber" data-id="${t.fixa ? t.fid : t.id}" data-fixa="${t.fixa ? 1 : 0}" aria-label="Informar valor recebido" title="Informar valor recebido">${J.svg('edit', 16)}</button>` +
-      (t.fixa ? `<button class="icon-btn sm" data-act="endfix" data-id="${t.fid}" aria-label="Encerrar receita fixa" title="Encerrar a partir deste mês">${J.svg('x', 16)}</button>` : `<button class="icon-btn sm" data-act="del" data-k="receitas" data-id="${t.id}" aria-label="Excluir" title="Excluir">${J.svg('trash', 16)}</button>`);
-    if (tp === 'fixa') return `<button class="icon-btn sm" data-act="editfix" data-id="${t.fid}" aria-label="Editar valor e vencimento" title="Editar valor e vencimento">${J.svg('edit', 16)}</button><button class="icon-btn sm" data-act="endfix" data-id="${t.fid}" aria-label="Encerrar gasto fixo" title="Encerrar a partir deste mês">${J.svg('x', 16)}</button>`;
-    if (tp === 'parcela') return `<button class="icon-btn sm" data-act="del" data-k="parcelas" data-id="${t.pid}" aria-label="Excluir compra parcelada" title="Excluir compra parcelada">${J.svg('trash', 16)}</button>`;
-    return `<button class="icon-btn sm" data-act="del" data-k="despesas" data-id="${t.id}" aria-label="Excluir" title="Excluir">${J.svg('trash', 16)}</button>`;
+  /* Lista de lançamentos agrupada por dia. Tocar abre o detalhe. */
+  J.linhaMov = (t) => {
+    const tp = J.tipoDe(t), rec = tp === 'receita', tr = tp === 'transferencia', c = rec || tr ? null : J.CAT[t.cat], ch = J.chaveMov(t);
+    const sub = [tr ? '' : rec ? t.tipo : c.nome, tr ? t.pag : t.pag, t.ident && t.ident !== t.desc ? t.ident : ''].filter(Boolean).map(J.esc).join(' · ');
+    const tag = t.parcela ? `${t.i}/${t.n}` : t.fixa ? 'fixo' : '';
+    return `<li class="mv">${rec || tr ? `<span class="mov-ic" style="--c:${rec ? 'var(--posTx)' : 'var(--tx2)'}">${J.svg(rec ? 'down' : 'swap', 16)}</span>` : J.btnPago(t)}
+      <button type="button" class="mv-b" data-act="detalhe" data-ch="${ch}"><span class="mv-t"><b>${J.esc(t.desc)}${tag ? ` <em class="tag">${tag}</em>` : ''}${t.anx ? ` <span class="mv-anx" title="Tem anexo">${J.svg('clip', 13)}</span>` : ''}</b><small>${c ? `<i class="dot" style="background:${c.cor}"></i>` : ''}${sub}</small></span>
+      <span class="mv-v"><b class="num ${tr ? '' : rec ? 'v-in' : ''}">${tr ? '' : rec ? '+ ' : '− '}${J.fmt(rec ? t.recebido || t.valor : t.valor)}</b>${tr ? J.pill('Transferência', 'neutro') : rec ? J.statusRec(t) : J.statusDesp(t)}</span></button>
+      <span class="mv-a">${J.icBtn('edit', `Editar ${t.desc}`, 'editar', `data-ch="${ch}"`)}${J.icBtn('copy', `Duplicar ${t.desc}`, 'duplicar', `data-ch="${ch}"`)}${J.icBtn('trash', `Excluir ${t.desc}`, 'excluir', `data-ch="${ch}"`)}</span></li>`;
+  };
+  J.linhasMov = (lista, op) => {
+    op = op || {}; if (!lista.length) return J.vazioBox(op.vazio || 'Nenhum lançamento encontrado.', op.acao, 'search');
+    if (op.semDias) return `<ul class="mvs">${lista.map(J.linhaMov).join('')}</ul>`;
+    const dias = []; lista.forEach((t) => { let g = dias[dias.length - 1]; if (!g || g.d !== t.data) { g = { d: t.data, l: [] }; dias.push(g); } g.l.push(t); });
+    return dias.map((g) => `<div class="mv-d"><h3>${nomeDia(g.d)}</h3><ul class="mvs">${g.l.map(J.linhaMov).join('')}</ul></div>`).join('');
   };
 
-  /* Tabela completa de movimentações */
-  J.tabelaMov = (lista, comAcoes) => {
-    if (!lista.length) return J.vazioBox('Nenhum lançamento encontrado.');
-    return `<div class="tbl"><table class="t-mov"><thead><tr><th>Descrição</th><th>Categoria</th><th>Data</th><th>Tipo</th><th>Conta</th><th class="r">Valor</th><th class="r">Status</th>${comAcoes ? '<th class="r"><span class="sr">Ações</span></th>' : ''}</tr></thead><tbody>${lista.map((t) => {
-      const rec = tipoDe(t) === 'receita', c = rec ? null : (J.CAT[t.cat] || J.CAT.outros);
-      const tipo = rec ? (t.fixa ? 'Receita fixa' : 'Receita') : t.origem === 'fixa' ? 'Despesa fixa' : t.origem === 'parcela' ? `Parcela ${t.i}/${t.n}` : 'Despesa variável';
-      return `<tr>
-        <td data-l="Descrição"><div class="mov">${rec ? `<span class="mov-ic" style="--c:var(--pos)">${J.svg('down', 16)}</span>` : J.btnPago(t)}<span class="mov-t"><b>${J.esc(t.desc)}</b></span></div></td>
-        <td data-l="Categoria">${rec ? J.esc(t.tipo) : `<button class="cat-tag" data-act="cat" data-cat="${c.id}"><i class="dot" style="background:${c.cor}"></i>${c.nome}</button>`}</td>
-        <td data-l="Data">${J.dia(t.data)}</td><td data-l="Tipo">${tipo}</td><td data-l="Conta">${J.esc(t.pag || '')}</td>
-        <td data-l="Valor" class="r">${rec ? `<span class="num v-in">${J.fmt(t.recebido)}</span>${t.recebido !== t.valor ? `<small class="muted"> de ${J.fmt(t.valor)}</small>` : ''}` : `<span class="num v-out">${J.fmt(t.valor)}</span>`}</td>
-        <td data-l="Status" class="r">${rec ? J.statusRec(t) : J.statusDesp(t)}</td>
-        ${comAcoes ? `<td class="r acts">${acoes(t)}</td>` : ''}</tr>`;
-    }).join('')}</tbody></table></div>`;
+  /* ---- filtros ---- */
+  J.intervaloFiltro = () => {
+    const f = u.filtro, m = u.mes, per = f.per, fx = J.faixaDados();
+    if (f.chaves) return null;
+    if (per === 'livre') return { ini: f.de || fx.ini + '-01', fim: f.ate || J.dataNoMes(fx.fim, 31) };
+    if (per === 'tudo') return { ini: fx.ini + '-01', fim: J.dataNoMes(fx.fim, 31) };
+    const n = { '3m': 2, '6m': 5, '12m': 11 }[per] || 0;
+    return { ini: (per === 'ano' ? m.slice(0, 4) + '-01' : J.addMeses(m, -n)) + '-01', fim: J.dataNoMes(per === 'ano' ? m.slice(0, 4) + '-12' : m, 31) };
   };
-
-  /* ---- Lançamentos ---- */
   J.filtrarMov = () => {
-    const k = J.doMes(J.ui.mes), f = J.ui.filtro, q = f.q.trim().toLowerCase();
-    return k.rec.concat(k.desp).filter((t) => {
-      const tp = tipoDe(t);
-      if (f.tipo === 'receita' && tp !== 'receita') return false;
-      if (f.tipo === 'despesa' && tp === 'receita') return false;
-      if (f.tipo && ['fixa', 'variavel', 'parcela'].indexOf(f.tipo) >= 0 && tp !== f.tipo) return false;
-      if (f.cat && t.cat !== f.cat) return false;
-      if (f.conta && t.pag !== f.conta) return false;
-      if (f.status === 'pago' && !(tp === 'receita' ? t.recebido >= t.valor : t.pago)) return false;
-      if (f.status === 'pendente' && (tp === 'receita' ? t.recebido >= t.valor : t.pago)) return false;
-      if (q && (t.desc + ' ' + (t.pag || '') + ' ' + (t.tipo || '') + ' ' + (t.cat ? J.CAT[t.cat].nome : '')).toLowerCase().indexOf(q) < 0) return false;
-      return true;
-    }).sort(J.porData);
+    const f = u.filtro, iv = J.intervaloFiltro(), min = J.parse(f.min), max = J.parse(f.max);
+    const base = f.chaves ? f.chaves.map((c) => { const o = J.itemDe(c); return o && o.mov; }).filter(Boolean) : iv.ini <= iv.fim ? J.movimentos(iv.ini, iv.fim) : [];
+    return base.filter((t) => {
+      const tp = J.tipoDe(t), feito = tp === 'transferencia' || (tp === 'receita' ? t.recebido >= t.valor : t.pago);
+      if (f.tipo === 'despesa' ? tp === 'receita' || tp === 'transferencia' : f.tipo && tp !== f.tipo) return false;
+      if (f.cat && !(t.cat === f.cat || (t.cat && J.CAT[t.cat].pai === f.cat))) return false;
+      if (f.conta && !(t.pag === f.conta || t.de === f.conta || t.para === f.conta)) return false;
+      if (f.forma && (t.forma || '') !== (f.forma === '-' ? '' : f.forma)) return false;
+      if (f.ident && J.semAcento(t.ident || 'Não informado') !== J.semAcento(f.ident)) return false;
+      if (f.status && (f.status === 'pago') !== !!feito) return false;
+      if (min && t.valor < min) return false; if (max && t.valor > max) return false;
+      return J.casaBusca(t, f.q);
+    }).sort((a, b) => J.porData(a, b) || String(b.id).localeCompare(String(a.id), 'pt-BR', { numeric: true }));
   };
+  const ativos = () => { const f = u.filtro; return ['tipo', 'cat', 'conta', 'forma', 'ident', 'status', 'min', 'max'].filter((k) => f[k]).length; };
   J.tabelaLanc = () => {
-    const lista = J.filtrarMov(), f = J.ui.filtro, paginas = Math.max(1, Math.ceil(lista.length / POR_PAGINA));
-    if (f.pag > paginas) f.pag = paginas;
-    const pagina = lista.slice((f.pag - 1) * POR_PAGINA, f.pag * POR_PAGINA);
-    const entrada = J.r2(lista.filter((t) => tipoDe(t) === 'receita').reduce((a, t) => a + t.recebido, 0)), saida = J.soma(lista.filter((t) => tipoDe(t) !== 'receita'));
-    return `<div class="tbl-sum"><span>${lista.length} lançamentos</span><span>Entradas <b class="num v-in">${J.fmt(entrada)}</b></span><span>Saídas <b class="num v-out">${J.fmt(saida)}</b></span></div>${J.tabelaMov(pagina, true)}
-      ${paginas > 1 ? `<div class="pager"><button class="icon-btn sm" data-act="pag" data-d="-1" ${f.pag <= 1 ? 'disabled' : ''} aria-label="Página anterior">${J.svg('prev', 16)}</button><span>Página ${f.pag} de ${paginas}</span><button class="icon-btn sm" data-act="pag" data-d="1" ${f.pag >= paginas ? 'disabled' : ''} aria-label="Próxima página">${J.svg('next', 16)}</button></div>` : ''}`;
+    const lista = J.filtrarMov(), f = u.filtro, vis = lista.slice(0, f.pag * POR_PAGINA);
+    const ent = J.somaRec(lista.filter(J.ehRec)), sai = J.soma(lista.filter((t) => J.tipoDe(t) !== 'receita' && t.origem !== 'transf'));
+    const temFiltro = f.q || ativos() || f.chaves;
+    return `<div class="tbl-sum"><span>${J.plural(lista.length, 'lançamento', 'lançamentos')}</span><span>Entradas <b class="num v-in">${J.fmt(ent)}</b></span><span>Saídas <b class="num v-out">${J.fmt(sai)}</b></span><span>Resultado <b class="num">${J.fmt(ent - sai)}</b></span></div>
+      ${J.linhasMov(vis, { vazio: temFiltro ? 'Nada combina com esses filtros.' : 'Nenhum lançamento neste período.', acao: temFiltro ? J.btn('Limpar filtros', 'limpar', { cls: 'sm ghost' }) : J.btn('Adicionar', 'mais', { cls: 'sm', ic: 'plus' }) })}
+      ${lista.length > vis.length ? `<div class="pager">${J.btn(`Mostrar mais ${Math.min(POR_PAGINA, lista.length - vis.length)} de ${lista.length - vis.length}`, 'pag', { cls: 'ghost sm' })}</div>` : ''}`;
   };
   J.views.lancamentos = () => {
-    const f = J.ui.filtro, k = J.doMes(J.ui.mes);
-    const contas = []; k.rec.concat(k.desp).forEach((t) => { if (t.pag && contas.indexOf(t.pag) < 0) contas.push(t.pag); });
-    const filtros = `<div class="filters">
-      <label class="search">${J.svg('search', 18)}<input data-input="q" value="${J.esc(f.q)}" placeholder="Buscar descrição, conta ou categoria" aria-label="Buscar lançamentos"></label>
-      <select data-filtro="tipo" aria-label="Tipo">${J.opts([{ id: '', nome: 'Todos os tipos' }, { id: 'receita', nome: 'Receitas' }, { id: 'despesa', nome: 'Todas as despesas' }, { id: 'fixa', nome: 'Despesas fixas' }, { id: 'variavel', nome: 'Despesas variáveis' }, { id: 'parcela', nome: 'Parcelas' }], f.tipo)}</select>
-      <select data-filtro="cat" aria-label="Categoria">${J.opts([{ id: '', nome: 'Todas as categorias' }].concat(J.CATS), f.cat)}</select>
-      <select data-filtro="conta" aria-label="Conta">${J.opts([{ id: '', nome: 'Todas as contas' }].concat(contas.map((c) => ({ id: c, nome: c }))), f.conta)}</select>
-      <select data-filtro="status" aria-label="Status">${J.opts([{ id: '', nome: 'Qualquer status' }, { id: 'pago', nome: 'Pago / recebido' }, { id: 'pendente', nome: 'Pendente' }], f.status)}</select>
-      ${f.q || f.tipo || f.cat || f.conta || f.status ? `<button class="link" data-act="limpar">Limpar filtros</button>` : ''}
-    </div>`;
-    return `<section class="card">${filtros}<div id="tabela-lanc">${J.tabelaLanc()}</div></section>`;
+    const f = u.filtro, fx = J.faixaDados(), D = J.dados;
+    const contas = [...new Set([].concat(...J.mesesDe(fx.ini, fx.fim).map((m) => { const k = J.doMes(m); return k.rec.concat(k.desp).map((t) => t.pag); }), D.transferencias.map((t) => t.de), D.transferencias.map((t) => t.para)).filter(Boolean))].sort();
+    const idents = [...new Set(D.despesas.concat(D.receitas, D.fixas, D.parcelas).map((x) => x.ident).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const sel = (k, rot, ops) => J.campo(rot, `<select data-filtro="${k}">${J.opts(ops, f[k])}</select>`), n = ativos();
+    const pers = [['mes', 'Mês']].concat(J.PERIODOS.slice(1), [['tudo', 'Tudo'], ['livre', 'Datas']]);
+    const cx = f.chaves ? `<div class="fx-alert info">${J.svg('search', 20)}<div><b>${J.esc(f.rotulo || 'Lançamentos selecionados')}</b><p>Mostrando só os lançamentos ligados ao que você tocou.</p></div>${J.btn('Ver tudo', 'limpar', { cls: 'sm ghost' })}</div>` : '';
+    const painel = u.filtroAberto ? `<div class="form filtro-p">
+        ${sel('tipo', 'Tipo', [['', 'Todos'], ['receita', 'Receitas'], ['despesa', 'Todas as despesas'], ['fixa', 'Despesas recorrentes'], ['variavel', 'Despesas variáveis'], ['parcela', 'Parcelas'], ['transferencia', 'Transferências']])}
+        ${sel('cat', 'Categoria', [['', 'Todas']].concat(J.CATS.map((c) => [c.id, c.nome])))}
+        ${sel('conta', 'Conta ou cartão', [['', 'Todas']].concat(contas.map((c) => [c, c])))}
+        ${sel('forma', 'Forma de pagamento', [['', 'Todas']].concat(J.FORMAS.map((c) => [c, c]), [['-', 'Não informada']]))}
+        ${sel('ident', 'Identificação', [['', 'Todas']].concat(idents.map((c) => [c, c])))}
+        ${sel('status', 'Situação', [['', 'Qualquer'], ['pago', 'Pago ou recebido'], ['pendente', 'Pendente']])}
+        ${J.campo('Valor mínimo', `<input data-filtro="min" data-money inputmode="numeric" placeholder="0,00" value="${f.min}">`)}${J.campo('Valor máximo', `<input data-filtro="max" data-money inputmode="numeric" placeholder="0,00" value="${f.max}">`)}
+      </div>` : '';
+    return `${cx}<section class="card ext"><div class="filters"><label class="search">${J.svg('search', 18)}<input data-input="q" type="search" value="${J.esc(f.q)}" placeholder="Nome, loja, categoria ou valor" aria-label="Buscar lançamentos"></label>
+        <button type="button" class="btn ghost${n ? ' tem' : ''}" data-act="filtros" aria-expanded="${!!u.filtroAberto}">${J.svg('sliders', 18)} Filtros${n ? ` (${n})` : ''}</button></div>
+      ${f.chaves ? '' : J.seg('Período', pers, f.per, 'fper', 'rola')}${f.per === 'livre' && !f.chaves ? `<div class="form">${J.campo('De', `<input type="date" data-filtro="de" value="${f.de}">`)}${J.campo('Até', `<input type="date" data-filtro="ate" value="${f.ate}">`)}</div>` : ''}${painel}
+      ${n || f.q ? '<button type="button" class="link" data-act="limpar">Limpar busca e filtros</button>' : ''}<div id="tabela-lanc" aria-live="polite">${J.tabelaLanc()}</div></section>`;
   };
+  J.acoes.filtros = () => { u.filtroAberto = !u.filtroAberto; };
+  J.acoes.fper = (b) => { u.filtro.per = b.getAttribute('data-v'); u.filtro.pag = 1; };
+  J.acoes.pag = () => { u.filtro.pag++; document.getElementById('tabela-lanc').innerHTML = J.tabelaLanc(); return false; };
+  J.acoes.limpar = () => { const per = u.filtro.chaves ? 'mes' : u.filtro.per; u.filtro = Object.assign(J.FILTRO(), { per: per === 'livre' ? 'mes' : per }); };
+  /* Abre o extrato já filtrado (clique em gráfico, card ou resposta do assistente) */
+  J.abrirExtrato = (f, m) => { u.filtro = Object.assign(J.FILTRO(), f); if (m) u.mes = m; u.filtroAberto = false; J.ir('lancamentos'); };
+  J.acoes.ver = (b) => { const a = (k) => b.getAttribute('data-' + k) || ''; J.abrirExtrato({ tipo: a('tipo'), cat: a('cat'), conta: a('conta'), forma: a('forma'), ident: a('ident'), status: a('status'), per: a('per') || 'mes', de: a('de'), ate: a('ate'), chaves: a('chaves') ? a('chaves').split(',') : null, rotulo: a('rotulo') }, a('m')); return false; };
+  J.acoes.cat = (b) => { J.abrirExtrato({ cat: b.getAttribute('data-cat'), per: u.tab === 'visao' ? u.per : u.tab === 'relatorios' ? 'ano' : 'mes' }); return false; };
 
   /* ---- Receitas ---- */
   J.views.receitas = () => {
-    const k = J.doMes(J.ui.mes), ant = J.doMes(J.addMeses(J.ui.mes, -1));
-    const porTipo = J.TIPOS_REC.map((t) => { const l = k.rec.filter((r) => r.tipo === t); return { t, rec: J.somaRec(l), prev: J.soma(l) }; }).filter((x) => x.prev || x.rec).sort((a, b) => b.prev - a.prev);
+    const k = J.doMes(u.mes), ant = J.doMes(J.addMeses(u.mes, -1)), tipos = [...new Set(k.rec.map((r) => r.tipo || 'Outros'))];
+    const porTipo = tipos.map((t) => { const l = k.rec.filter((r) => (r.tipo || 'Outros') === t); return { t, rec: J.somaRec(l), prev: J.soma(l) }; }).sort((a, b) => b.prev - a.prev);
     return `<div class="grid g4">
-        ${J.kpi('Previsto no mês', J.fmt(k.totPrev), `${k.rec.length} receitas`, 'calendar', '')}
+        ${J.kpi('Previsto no mês', J.fmt(k.totPrev), J.plural(k.rec.length, 'receita', 'receitas'), 'calendar', '')}
         ${J.kpi('Recebido', J.fmt(k.totRec), J.delta(ant.rec.length ? J.variacao(k.totRec, ant.totRec) : null), 'down', 'pos')}
         ${J.kpi('Falta receber', J.fmt(k.aReceber), k.aReceber ? 'ainda não entrou' : 'tudo recebido', 'clock', 'gold')}
-        ${J.kpi('Receitas fixas', J.fmt(J.soma(k.rec.filter((r) => r.fixa))), 'repetem todo mês', 'calendar', '')}
+        ${J.kpi('Receitas recorrentes', J.fmt(J.soma(k.rec.filter((r) => r.fixa))), 'repetem sozinhas', 'repeat', '')}
       </div>
       <div class="grid g2 g-side">
-        ${J.secao('Receitas do mês', J.tabelaMov(k.rec.slice().sort(J.porData), true), '<button class="btn sm" data-act="novo" data-tipo="receita">' + J.svg('plus', 16, 2.2) + ' Nova receita</button>')}
-        ${J.secao('De onde vem o dinheiro', porTipo.length ? porTipo.map((x) => `<div class="bar-row"><div class="mini-row"><span>${x.t}</span><span class="num"><b>${J.fmt(x.rec)}</b> <small class="muted">/ ${J.fmt(x.prev)}</small></span></div>${J.progresso(x.prev ? x.rec / x.prev : 0)}</div>`).join('') : J.vazioBox('Nenhuma receita neste mês.'))}
+        ${J.secao('Receitas do mês', J.linhasMov(k.rec.slice().sort(J.porData), { semDias: true, vazio: 'Nenhuma receita neste mês.' }), J.btn('Nova receita', 'novo', { cls: 'sm', ic: 'plus', attrs: 'data-tipo="receita"' }))}
+        ${J.secao('De onde vem o dinheiro', porTipo.length ? porTipo.map((x) => `<div class="bar-row"><div class="mini-row"><span>${J.esc(x.t)}</span><span class="num"><b>${J.fmt(x.rec)}</b> <small class="muted">de ${J.fmt(x.prev)}</small></span></div>${J.progresso(x.prev ? x.rec / x.prev : 0)}</div>`).join('') : J.vazioBox('Nenhuma receita neste mês.', '', 'down'))}
       </div>`;
   };
 
   /* ---- Despesas ---- */
   J.views.despesas = () => {
-    const k = J.doMes(J.ui.mes), ant = J.doMes(J.addMeses(J.ui.mes, -1));
-    const fixasAtivas = J.dados.fixas.filter((f) => f.kind === 'desp' && f.inicio <= J.ui.mes && (!f.fim || f.fim >= J.ui.mes));
+    const m = u.mes, k = J.doMes(m), ant = J.doMes(J.addMeses(m, -1)), ver = (t) => `data-act="ver" data-tipo="${t}"`;
+    const fixas = J.dados.fixas.filter((f) => f.kind === 'desp' && (!f.fim || f.fim >= m) && f.inicio <= J.addMeses(m, 11));
     return `<div class="grid g4">
-        ${J.kpi('Despesas fixas', J.fmt(k.totFix), `${k.fix.length} compromissos`, 'calendar', 'neg')}
-        ${J.kpi('Despesas variáveis', J.fmt(k.totVar), J.delta(ant.rec.length ? J.variacao(k.totVar, ant.totVar) : null, true), 'up', 'neg')}
-        ${J.kpi('Parcelas do mês', J.fmt(k.totParc), `${k.parc.length} compras parceladas`, 'layers', '')}
-        ${J.kpi('Pendente', J.fmt(k.totPend), `${k.pend.length} contas a pagar`, 'clock', 'gold')}
+        ${J.kpi('Recorrentes', J.fmt(k.totFix), J.plural(k.fix.length, 'compromisso', 'compromissos'), 'repeat', 'neg', ver('fixa'))}
+        ${J.kpi('Variáveis', J.fmt(k.totVar), J.delta(ant.rec.length ? J.variacao(k.totVar, ant.totVar) : null, true), 'up', 'neg', ver('variavel'))}
+        ${J.kpi('Parcelas do mês', J.fmt(k.totParc), J.plural(k.parc.length, 'compra parcelada', 'compras parceladas'), 'layers', '', ver('parcela'))}
+        ${J.kpi('Pendente', J.fmt(k.totPend), J.plural(k.pend.length, 'conta a pagar', 'contas a pagar'), 'clock', 'gold', 'data-act="ver" data-tipo="despesa" data-status="pendente"')}
       </div>
-      ${J.secao('Despesas do mês', J.tabelaMov(k.desp.slice().sort(J.porData), true), '<button class="btn sm" data-act="novo" data-tipo="despesa">' + J.svg('plus', 16, 2.2) + ' Nova despesa</button>')}
-      ${J.secao('Gastos fixos cadastrados', fixasAtivas.length ? `<ul class="bills">${fixasAtivas.map((f) => `<li><span class="mov-ic" style="--c:${J.CAT[f.cat].cor}">${J.svg('calendar', 16)}</span><div><b>${J.esc(f.desc)}</b><small>${J.CAT[f.cat].nome} · ${J.esc(f.pag || '')} · todo dia ${f.dia} · desde ${J.nomeMes(f.inicio).toLowerCase()}</small></div><b class="num">${J.fmt(f.valor)}</b><span class="acts"><button class="icon-btn sm" data-act="editfix" data-id="${f.id}" aria-label="Editar ${J.esc(f.desc)}">${J.svg('edit', 16)}</button><button class="icon-btn sm" data-act="endfix" data-id="${f.id}" aria-label="Encerrar ${J.esc(f.desc)}">${J.svg('x', 16)}</button></span></li>`).join('')}</ul>` : J.vazioBox('Nenhum gasto fixo ativo neste mês.'), '<span class="muted sm">Editar muda o valor para todos os meses</span>')}`;
-  };
-
-  /* ---- Formulário de novo lançamento (painel) ---- */
-  J.modal = () => {
-    const md = J.ui.modal; if (!md) return '';
-    const t = md.tipo || 'despesa', hoje = J.dataPadrao(J.ui.mes);
-    const seg = [['despesa', 'Despesa'], ['receita', 'Receita'], ['parcelado', 'Parcelado']].map((s) => `<button type="button" class="${t === s[0] ? 'on' : ''}" data-act="mtipo" data-tipo="${s[0]}" aria-pressed="${t === s[0]}">${s[1]}</button>`).join('');
-    let campos = '';
-    if (t === 'despesa') campos = J.campo('Descrição', J.inp('desc', 'required placeholder="Ex.: Supermercado, aluguel" autocomplete="off"'), 'full') + J.campo('Valor (R$)', J.money('valor', null, true)) + J.campo('Categoria', `<select name="cat">${J.opts(J.CATS, 'alimentacao')}</select>`) + J.campo('Data / vencimento', `<input name="data" type="date" value="${hoje}">`) + J.campo('Conta ou cartão', J.selConta('pag')) +
-      `<label class="tgl"><input type="checkbox" name="pago" checked><span>Já está pago</span></label><label class="tgl"><input type="checkbox" name="fixa"><span>Repete todo mês (despesa fixa)</span></label>`;
-    else if (t === 'receita') campos = J.campo('Descrição', J.inp('desc', 'required placeholder="Ex.: Salário, 13º, freelance" autocomplete="off"'), 'full') + J.campo('Valor previsto (R$)', J.money('valor', null, true)) + J.campo('Valor recebido (R$)', J.money('recebido') + '<small>Em branco = recebido por inteiro</small>') + J.campo('Tipo', `<select name="tipo">${J.opts(J.TIPOS_REC, 'Salário')}</select>`) + J.campo('Data', `<input name="data" type="date" value="${hoje}">`) + J.campo('Conta', J.selConta('pag')) +
-      `<label class="tgl"><input type="checkbox" name="fixa"><span>Repete todo mês (receita fixa)</span></label>`;
-    else campos = J.campo('Item / compra', J.inp('desc', 'required placeholder="Ex.: Geladeira" autocomplete="off"'), 'full') + J.campo('Valor total (R$)', J.money('valor', null, true)) + J.campo('Nº de parcelas', '<input name="n" type="number" min="1" max="72" value="2">') + J.campo('1ª parcela em', `<input name="inicio" type="month" value="${J.ui.mes}">`) + J.campo('Cartão ou conta', J.selConta('pag', J.dados.cartoes[0] ? J.dados.cartoes[0].nome : 'Cartão de crédito')) + J.campo('Categoria', `<select name="cat">${J.opts(J.CATS, 'outros')}</select>`);
-    return `<div class="scrim show" data-act="fechar"></div><div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-t"><header><h2 id="m-t">Novo lançamento</h2><button class="icon-btn sm" data-act="fechar" aria-label="Fechar">${J.svg('x', 18)}</button></header>
-      <div class="seg" role="group" aria-label="Tipo de lançamento">${seg}</div>
-      <form class="form" data-form="novo" data-tipo="${t}" autocomplete="off">${campos}<div class="m-act"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button class="btn" type="submit">Salvar lançamento</button></div></form></div>`;
+      ${J.secao('Despesas do mês', J.linhasMov(k.desp.slice().sort(J.porData), { vazio: 'Nenhuma despesa neste mês.' }), J.btn('Nova despesa', 'novo', { cls: 'sm', ic: 'plus', attrs: 'data-tipo="despesa"' }))}
+      ${J.secao('Gastos recorrentes cadastrados', fixas.length ? `<ul class="bills">${fixas.map((f) => { let p = m; while (p < f.inicio || !J.fixaAtiva(Object.assign({}, f, { fim: null }), p)) p = J.addMeses(p, 1); const ch = `f${f.id}:${p}`; return `<li><span class="mov-ic" style="--c:${J.CAT[f.cat].cor}">${J.svg('repeat', 16)}</span><div><b>${J.esc(f.desc)}</b><small>${J.CAT[f.cat].nome} · ${J.esc(f.pag || '')} · dia ${f.dia}${(f.cada || 1) > 1 ? ` · ${J.nomeCada(f.cada).toLowerCase()}` : ''} · desde ${J.nomeMes(f.inicio).toLowerCase()}</small></div><b class="num">${J.fmt(f.valor)}</b><span class="acts">${J.icBtn('edit', `Editar ${f.desc}`, 'editar', `data-ch="${ch}"`)}${J.icBtn('x', `Encerrar ${f.desc}`, 'excluir', `data-ch="${ch}"`)}</span></li>`; }).join('')}</ul>` : J.vazioBox('Nenhum gasto recorrente ativo.', J.btn('Cadastrar', 'novo', { cls: 'sm ghost', attrs: 'data-tipo="recorrente"' }), 'repeat'))}`;
   };
 })(window.J);

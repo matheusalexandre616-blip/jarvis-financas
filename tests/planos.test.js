@@ -73,7 +73,7 @@ test('compromissos: parcelas e fixos no cartão nos próximos meses', () => {
   assert.equal(c[1].terminam[0].desc, 'TV'); assert.equal(c[1].renda, 5000);
   const f = J.faturasPrevistas('2026-12', 3);
   assert.equal(f.linhas.length, 1);                             // cartão genérico vazio fica de fora
-  assert.equal(f.linhas[0].valores.join(), '483.33,383.33,50'); // dezembro inclui o cinema
+  assert.equal(f.linhas[0].valores.join(), '333.33,483.33,50'); // plano (dia 5) e cinema (dia 20) passaram do fechamento (dia 3): janeiro
   const lo = J.limiteOcupado(J.dados.cartoes[0]);
   assert.equal(lo.futuras, 333.33); assert.equal(lo.aberto, 483.33); assert.equal(lo.total, 816.66);
 });
@@ -84,7 +84,8 @@ test('comparativo: só com receitas no mês anterior', () => {
   const c = J.comparativo('2026-12');
   assert.equal(c.ok, true);
   const l = (r) => c.linhas.find((x) => x.rot === r);
-  assert.equal(l('Despesas').dif, 400); assert.equal(l('Recebido').dif, 1000);
+  assert.equal(l('Despesas').dif, 399.99); // a 1ª parcela da TV leva o centavo que sobra
+  assert.equal(l('Recebido').dif, 1000);
   assert.equal(c.ate.dia, 18); assert.equal(c.ate.atual, 300); // cinema é dia 20
   assert.equal(carregar(base(), '2026-12-31').comparativo('2026-12').ate, null); // mês fechado
 });
@@ -105,9 +106,10 @@ test('gastos por dia: variáveis por padrão, tudo quando pedido', () => {
   assert.equal(J.gastosPorDia('2026-12', true).total, J.doMes('2026-12').totDesp);
 });
 
-test('tema: "escuro" antigo vira automático uma vez; escolha do usuário fica', () => {
-  const J = carregar(base(), HOJE); assert.equal(J.dados.config.tema, 'auto');
-  J.dados.config.tema = 'escuro'; assert.equal(J.normalizar(J.dados).config.tema, 'escuro');
+test('tema: vira escuro uma vez na versão 5; a escolha feita depois fica', () => {
+  const v = base(); v.config.tema = 'auto';
+  const J = carregar(v, HOJE); assert.equal(J.dados.config.tema, 'escuro');
+  J.dados.config.tema = 'auto'; assert.equal(J.normalizar(J.dados).config.tema, 'auto');
   const d = base(); d.config.tema = 'claro'; assert.equal(carregar(d, HOJE).dados.config.tema, 'claro');
 });
 

@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const ARQ = ['util.js', 'store.js', 'calc.js', 'planos.js', 'analista.js', 'exportar.js', 'notif.js'];
+const ARQ = ['util', 'categorias', 'store', 'calc', 'planos', 'analista', 'inteligencia', 'operacoes', 'relatorios', 'exportar', 'ui', 'charts', 'ferramentas', 'notif', 'voz', 'views/lancamentos'].map((x) => x + '.js');
 
 function carregar(dados, hoje) {
   const RealDate = Date, fixo = new RealDate(hoje + 'T12:00:00');
@@ -12,6 +12,7 @@ function carregar(dados, hoje) {
   const mem = {};
   const ctx = { console, Intl, Math, JSON, Object, Array, String, Number, Uint8Array, TextEncoder, isNaN, parseInt, parseFloat, Date: FakeDate,
     localStorage: { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } } };
+  ctx.addEventListener = () => {}; ctx.setTimeout = setTimeout; ctx.clearTimeout = clearTimeout; ctx.innerWidth = 1200;
   ctx.window = ctx; ctx.navigator = { userAgent: 'node' }; ctx.location = { protocol: 'file:' }; ctx.document = { addEventListener() {} };
   if (dados) mem['jarvis-financas-v2'] = JSON.stringify(dados);
   vm.createContext(ctx);

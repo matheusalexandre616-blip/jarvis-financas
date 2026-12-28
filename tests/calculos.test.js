@@ -17,10 +17,10 @@ test('mês: receitas, fixos, variáveis, parcelas e saldo', () => {
   assert.equal(J.doMes('2027-01').totFix, 2000); // internet encerrou em dezembro
 });
 
-test('parcelas somam o total da compra (sem sumir centavos além do arredondamento)', () => {
+test('parcelas somam o total da compra exato, centavo por centavo', () => {
   const J = carregar(base(), '2026-12-18');
   const soma = ['2026-11', '2026-12', '2027-01'].reduce((a, m) => a + J.doMes(m).totParc, 0);
-  assert.ok(Math.abs(soma - 1000) <= 0.01);
+  assert.equal(J.r2(soma), 1000);
   assert.equal(J.doMes('2027-02').totParc, 0);
 });
 
@@ -40,7 +40,8 @@ test('saldo da conta: inicial + recebido − pago na conta', () => {
 test('fatura do cartão e vencimento', () => {
   const J = carregar(base(), '2026-12-18');
   const f = J.fatura(J.dados.cartoes[0], '2026-12');
-  assert.equal(f.total, 433.33);           // cinema 100 + parcela 333,33
+  assert.equal(f.total, 333.33);           // só a parcela: o cinema (20/12) passou do fechamento (dia 3) e cai em janeiro
+  assert.equal(J.fatura(J.dados.cartoes[0], '2027-01').total, 433.33);
   assert.equal(f.venc, '2026-12-15');
   assert.equal(f.paga, false);
 });
@@ -51,7 +52,7 @@ test('fluxo projetado: partida, entradas, saídas e dia negativo', () => {
   // partida: saldo das contas até novembro (500, conta começa em dezembro → 0 meses antes) + dezembro até hoje
   assert.equal(f.inicio, 500 + 6000 - 2300);
   // fatura de dezembro (15/12) já venceu → conta hoje; internet 25/12; janeiro: salário 05/01, aluguel 10/01, parcela na fatura 15/01
-  const saidasEsperadas = 433.33 + 100 + 2000 + 333.33;
+  const saidasEsperadas = 333.33 + 100 + 2000 + 433.33;
   assert.equal(f.saidas, J.r2(saidasEsperadas));
   assert.equal(f.entradas, 5000);
   assert.equal(f.final, J.r2(f.inicio + 5000 - saidasEsperadas));
@@ -132,7 +133,7 @@ test('agenda do servidor: avisos às 10h de Brasília, fatura agrupada e aviso a
   assert.equal(fatJan.map((x) => x.enviar_em.slice(0, 10)).join(), '2027-01-14,2027-01-15,2027-01-16');
   assert.match(fatJan[1].titulo, /^Fatura Nubank vence hoje/);
   assert.match(fatJan[0].titulo, /^Fatura Nubank vence amanhã/);
-  assert.match(fatJan[1].corpo, /333,33/);
+  assert.match(fatJan[1].corpo, /433,33/);
   const internet = ag.find((x) => x.tag === 'ag:2026-12-25:contas:dia');
   assert.equal(internet.titulo, 'Internet vence hoje');
   assert.ok(!ag.some((x) => x.enviar_em < '2026-12-18'));       // nada no passado

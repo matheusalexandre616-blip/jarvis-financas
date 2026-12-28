@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const ARQ = ['util.js', 'store.js', 'calc.js', 'planos.js', 'analista.js', 'exportar.js', 'notif.js'];
+const ARQ = ['util.js', 'categorias.js', 'store.js', 'calc.js', 'planos.js', 'analista.js', 'exportar.js', 'notif.js'];
 
 function carregar(dados, hoje) {
   const RealDate = Date, fixo = new RealDate(hoje + 'T12:00:00');

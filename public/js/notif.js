@@ -71,7 +71,7 @@
     }
 
     if (c.orc) {
-      J.porCategoria(J.doMes(J.MES_ATUAL).desp).filter((r) => r.orc && r.uso >= 0.8).forEach((r) => {
+      J.usoOrcamento(J.MES_ATUAL).filter((r) => r.uso >= 0.8).forEach((r) => {
         const passou = r.uso > 1;
         out.push({
           chave: `orc${passou ? 100 : 80}:${r.c.id}:${J.MES_ATUAL}`,
@@ -105,15 +105,12 @@
     const quandoEnviar = (data) => `${data}T${N.HORA}:00-03:00`;
     const add = (data, tag, titulo, corpo, ir) => { const t = quandoEnviar(data); if (Date.parse(t) > agora - 3600e3) out.push({ enviar_em: t, tag, titulo, corpo, ir }); };
     if (c.venc) {
-      const cartao = {}; D.cartoes.forEach((k) => { cartao[k.nome] = k; });
-      const ant = J.doMes(J.addMeses(J.MES_ATUAL, -1));
-      let pend = ant.rec.length ? ant.pend.slice() : [];
-      for (let m = J.MES_ATUAL; m <= fim.slice(0, 7); m = J.addMeses(m, 1)) pend = pend.concat(J.doMes(m).pend);
       const grupos = {};
-      pend.forEach((d) => {
-        const k = cartao[d.pag], data = k ? J.fatura(k, d.data.slice(0, 7)).venc : d.data;
-        const chave = k ? `${data}|c${k.id}` : `${data}|contas`;
-        (grupos[chave] = grupos[chave] || { data, cartao: k, itens: [] }).itens.push(d);
+      J.abertas(fim.slice(0, 7)).forEach((d) => {
+        const k = d.fatura ? J.porId(D.cartoes, d.cid) : null, chave = k ? `${d.data}|c${k.id}` : `${d.data}|contas`;
+        if (k && c.faturas === false) return;
+        const g = grupos[chave] = grupos[chave] || { data: d.data, cartao: k, itens: [] };
+        if (k) g.itens.push(...d.itens); else g.itens.push(d);
       });
       const ontem = J.addDias(hoje, -1), antes = Math.max(0, Math.min(7, +c.dias || 0));
       Object.keys(grupos).sort().forEach((chave) => {

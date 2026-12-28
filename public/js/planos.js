@@ -23,12 +23,14 @@
   };
 
   /* ---- Orçamento: aviso quando um lançamento cruza 80% ou 100% do limite ---- */
-  const usoCat = (cat, m) => { const o = J.orcamento(cat); return o ? J.soma(J.doMes(m).desp.filter((d) => d.cat === cat)) / o : 0; };
+  const usoCat = (cat, m) => { const r = J.usoOrcamento(m).find((x) => x.c.id === cat); return r ? r.uso : 0; };
   J.comAvisoOrc = (cat, m, fazer) => {
-    const antes = usoCat(cat, m); fazer(); J.limparCache();
-    const depois = usoCat(cat, m), nome = (J.CAT[cat] || J.CAT.outros).nome;
-    if (depois > 1 && antes <= 1) return ` Atenção: ${nome} passou do limite do mês (${Math.round(depois * 100)}%).`;
-    if (depois >= 0.8 && antes < 0.8) return ` Atenção: ${nome} chegou a ${Math.round(depois * 100)}% do limite do mês.`;
+    const ids = [cat].concat(J.CAT[cat].pai || []), antes = ids.map((c) => usoCat(c, m)); fazer(); J.limparCache();
+    for (let i = 0; i < ids.length; i++) {
+      const depois = usoCat(ids[i], m), nome = J.CAT[ids[i]].nome;
+      if (depois > 1 && antes[i] <= 1) return ` Atenção: ${nome} passou do limite do mês (${Math.round(depois * 100)}%).`;
+      if (depois >= 0.8 && antes[i] < 0.8) return ` Atenção: ${nome} chegou a ${Math.round(depois * 100)}% do limite do mês.`;
+    }
     return '';
   };
 
@@ -89,19 +91,19 @@
     const linhas = cartoes.map((c) => ({ nome: c.nome, cadastrado: !!c.id, valores: meses.map((m) => J.fatura(c, m).total) })).filter((l) => l.cadastrado || l.valores.some((v) => v > 0));
     return { meses, linhas, totais: meses.map((m, i) => J.r2(linhas.reduce((a, l) => a + l.valores[i], 0))) };
   };
-  /* Limite tomado de verdade: o que está em aberto até este mês + todas as parcelas que ainda vão vencer */
+  /* Limite tomado: compras em aberto nas faturas até agora + todas as parcelas que ainda vão vencer */
   J.limiteOcupado = (c) => {
-    const ant = J.doMes(J.addMeses(J.MES_ATUAL, -1)), doCartao = (l) => J.soma(l.filter((d) => d.pag === c.nome));
-    const aberto = J.r2(doCartao(J.doMes(J.MES_ATUAL).pend) + (ant.rec.length ? doCartao(ant.pend) : 0));
-    const futuras = J.r2(J.dados.parcelas.filter((p) => p.pag === c.nome).reduce((a, p) => {
-      const pagas = Math.max(0, J.mesesEntre(p.inicio, J.MES_ATUAL) + 1); return a + J.r2(p.total / p.n) * Math.max(0, p.n - pagas);
-    }, 0));
-    return { aberto, futuras, total: J.r2(aberto + futuras) };
+    const ini = J.doMes(J.addMeses(J.MES_ATUAL, -1)).rec.length ? -1 : 0; let ab = 0;
+    for (let i = ini; i <= 2; i++) J.fatura(c, J.addMeses(J.MES_ATUAL, i)).pend.forEach((d) => {
+      if (d.parcela ? i <= 0 : !(d.fixa && d.data > J.HOJE)) ab += J.cent(d.valor);
+    });
+    const futuras = J.r2(J.dados.parcelas.filter((p) => p.pag === c.nome).reduce((a, p) => a + J.parcelasApos(p, J.MES_ATUAL), 0)), aberto = ab / 100, total = J.r2(aberto + futuras);
+    return { aberto, futuras, total, livre: J.r2(Math.max(0, (c.limite || 0) - total)) };
   };
 
   /* ---- Comparativo com o mês anterior: só existe se ele tiver receitas lançadas ---- */
-  J.comparativo = (m) => {
-    const k = J.doMes(m), ant = J.doMes(J.addMeses(m, -1));
+  J.comparativo = (m, ref) => {
+    const k = J.doMes(m), ant = J.doMes(ref || J.addMeses(m, -1));
     if (!ant.rec.length) return { ok: false, motivo: 'sem-receitas', k, ant };
     if (!k.temDados) return { ok: false, motivo: 'mes-vazio', k, ant };
     const linha = (rot, a, b, inverso) => ({ rot, atual: a, antes: b, dif: J.r2(a - b), v: J.variacao(a, b), inverso: !!inverso });
@@ -136,6 +138,10 @@
     const soma = (data, v) => { const d = Math.min(ult, +data.slice(8, 10)); mov[d] = (mov[d] || 0) + v; };
     k.rec.forEach((r) => { if (vale(r)) soma(r.data, r.recebido); });
     k.desp.forEach((d) => { if (d.pago && vale(d)) soma(d.data, -d.valor); });
+    if (usa) {
+      J.dados.transferencias.forEach((t) => { if (t.data.slice(0, 7) !== m || t.data > J.HOJE) return; const v = (nomes.indexOf(t.para) >= 0 ? t.valor : 0) - (nomes.indexOf(t.de) >= 0 ? t.valor : 0); if (v) soma(t.data, v); });
+      Object.keys(J.dados.faturas).forEach((ch) => { const f = J.dados.faturas[ch]; if (f.em.slice(0, 7) === m && nomes.indexOf(f.conta) >= 0) soma(f.em, -f.valor); });
+    }
     let s = usa ? J.saldoTotal(J.addMeses(m, -1)) : 0;
     const out = [];
     for (let d = 1; d <= ult; d++) { s = J.r2(s + (mov[d] || 0)); out.push({ dia: d, data: J.dataNoMes(m, d), v: s }); }

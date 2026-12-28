@@ -48,7 +48,7 @@
       { nome: `Resumo ${ano}`, larg: [14, 15, 15, 15, 15, 15, 15], linhas: [['Mês', 'Recebido', 'Fixos', 'Variáveis', 'Parcelas', 'Despesas', 'Saldo']].concat(meses.filter((r) => r.temDados).map((r) => [J.mesNome(r.m), r.totRec, r.totFix, r.totVar, r.totParc, r.totDesp, r.saldo])) },
       { nome: 'Lançamentos', larg: [12, 18, 34, 18, 22, 15, 16, 12], linhas: [['Data', 'Tipo', 'Descrição', 'Categoria', 'Conta / banco', 'Previsto', 'Recebido / pago', 'Status']].concat(lanc) }
     ];
-    if (D.parcelas.length) abas.push({ nome: 'Parcelamentos', larg: [34, 22, 15, 10, 15, 16, 16], linhas: [['Compra', 'Cartão / conta', 'Total', 'Parcelas', 'Valor da parcela', 'Começa', 'Termina']].concat(D.parcelas.map((p) => [p.desc, p.pag || '', p.total, { n: p.n }, J.r2(p.total / p.n), J.nomeMes(p.inicio), J.nomeMes(J.addMeses(p.inicio, p.n - 1))])) });
+    if (D.parcelas.length) abas.push({ nome: 'Parcelamentos', larg: [34, 22, 15, 10, 15, 16, 16], linhas: [['Compra', 'Cartão / conta', 'Total', 'Parcelas', 'Valor da parcela', 'Começa', 'Termina']].concat(D.parcelas.map((p) => [p.desc, p.pag || '', p.total, { n: p.n }, J.valorParcela(p, p.n), J.nomeMes(p.inicio), J.nomeMes(J.addMeses(p.inicio, p.n - 1))])) });
     if (D.metas.length) abas.push({ nome: 'Metas', larg: [30, 15, 15, 15, 18, 18], linhas: [['Meta', 'Alvo', 'Guardado', 'Falta', 'Prazo', 'Guardar por mês']].concat(D.metas.map((g) => { const p = J.planoMeta(g); return [g.nome, g.alvo, g.guardado, p.falta, g.prazo ? J.nomeMes(g.prazo) : '', p.porMes || '']; })) });
     return abas;
   };

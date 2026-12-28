@@ -25,7 +25,7 @@
   const REGRAS = {
     receitas: (x) => { comum(x); x.data = data(x.data); if (x.recebido != null) x.recebido = num(x.recebido); },
     despesas: (x) => { comum(x); x.data = data(x.data); x.pago = x.pago !== false; },
-    fixas: (x) => { comum(x); x.kind = x.kind === 'rec' ? 'rec' : 'desp'; x.dia = int(x.dia, 1, 31, 1); x.inicio = mes(x.inicio, J.MES_ATUAL); x.fim = mes(x.fim, null); x.cada = int(x.cada, 1, 12, 1); },
+    fixas: (x) => { comum(x); x.kind = x.kind === 'rec' ? 'rec' : 'desp'; x.dia = int(x.dia, 1, 31, 1); x.inicio = mes(x.inicio, J.MES_ATUAL); x.fim = mes(x.fim, null); x.cada = int(x.cada, 1, 12, 1); if (x.valores != null) { const o = {}; if (obj(x.valores)) Object.keys(x.valores).forEach((m) => { if (MES.test(m)) o[m] = num(x.valores[m]); }); x.valores = o; } },
     parcelas: (x) => { comum(Object.assign(x, { valor: x.total })); delete x.valor; x.total = num(x.total); x.n = int(x.n, 1, 120, 1); x.inicio = mes(x.inicio, J.MES_ATUAL); if (x.dia != null) x.dia = int(x.dia, 1, 31, 10); if (x.data != null) x.data = data(x.data); if (x.canceladaEm != null) x.canceladaEm = mes(x.canceladaEm, null); },
     atrasadas: (x) => { comum(x); x.juros = num(x.juros); x.venc = DATA.test(x.venc) ? x.venc : ''; if (x.taxa != null) x.taxa = num(x.taxa); if (x.minimo != null) x.minimo = num(x.minimo); x.pago = !!x.pago; },
     contas: (x) => { x.nome = txt(x.nome, 60) || 'Conta'; x.saldoInicial = num(x.saldoInicial); x.desde = mes(x.desde, J.MES_ATUAL); },

@@ -1,4 +1,4 @@
-/* Jarvis Finanças · conquista de meta: confete e selo */
+/* Jarvis Finance · conquista de meta: confete e selo */
 'use strict';
 (function (J) {
   const CORES = ['#10B981', '#E5B567', '#60A5FA', '#A78BFA', '#F472B6'];

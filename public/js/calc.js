@@ -22,9 +22,9 @@
     const D = J.dados, pagos = D.pagos[m] || [], recs = D.recebidos[m] || {};
     const recebidoPadrao = (dia) => m < J.MES_ATUAL || (m === J.MES_ATUAL && dia <= J.HOJE_DIA);
     const fixasMes = D.fixas.filter((f) => ativa(f, m)).map((f) => {
-      const o = { id: 'f' + f.id, fid: f.id, desc: f.desc, cat: f.kind === 'rec' ? undefined : cat(f.cat), tipo: f.tipo, valor: f.valor, data: J.dataNoMes(m, f.dia), fixa: true, kind: f.kind, pago: pagos.indexOf(f.id) >= 0, pag: f.pag || 'Conta corrente', origem: 'fixa', cada: f.cada || 1 };
+      const o = { id: 'f' + f.id, fid: f.id, desc: f.desc, cat: f.kind === 'rec' ? undefined : cat(f.cat), tipo: f.tipo, valor: f.valores && f.valores[m] != null ? f.valores[m] : f.valor, data: J.dataNoMes(m, f.dia), fixa: true, kind: f.kind, pago: pagos.indexOf(f.id) >= 0, pag: f.pag || 'Conta corrente', origem: 'fixa', cada: f.cada || 1 };
       Object.assign(o, extras(f));
-      if (f.kind === 'rec') o.recebido = recs[f.id] != null ? recs[f.id] : (recebidoPadrao(f.dia) ? f.valor : 0);
+      if (f.kind === 'rec') o.recebido = recs[f.id] != null ? recs[f.id] : (recebidoPadrao(f.dia) ? o.valor : 0);
       return o;
     });
     const rec = D.receitas.filter((r) => r.data.slice(0, 7) === m).map((r) => Object.assign({}, r, { recebido: r.recebido != null ? r.recebido : r.valor, origem: 'receita' }))

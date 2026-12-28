@@ -1,7 +1,6 @@
-/* Jarvis Finanças · Assinaturas e recorrentes, e o painel de lançamento rápido */
+/* Jarvis Finance · Assinaturas e recorrentes */
 'use strict';
 (function (J) {
-  J.views = J.views || {};
   J.views.recorrentes = () => {
     const r = J.recorrentes(), renda = J.doMes(J.MES_ATUAL).totPrev;
     const linha = (x, extra, acoes) => `<li><span class="mov-ic" style="--c:${(J.CAT[x.cat] || J.CAT.outros).cor}">${J.svg('repeat', 16)}</span><div><b>${J.esc(x.desc)}</b><small>${extra}</small></div><b class="num">${J.fmt(x.valor)}</b>${acoes || ''}</li>`;
@@ -16,15 +15,13 @@
         ${J.kpi('Peso na renda', renda ? J.pct(r.total / renda * 100) : '—', renda ? 'da renda prevista neste mês' : 'lance a renda do mês', 'trend', '')}
       </div>
       ${J.secao('Detectados pelo Jarvis <em class="est">confirme</em>', det, ign ? `<button class="link" data-act="recreset">Rever ${ign} ${ign === 1 ? 'ignorado' : 'ignorados'}</button>` : '')}
-      ${J.secao('Fixos cadastrados', r.fixas.length ? `<ul class="bills">${r.fixas.map((f) => linha(f, `${(J.CAT[f.cat] || J.CAT.outros).nome} · todo dia ${+f.data.slice(8, 10)} · ${J.esc(f.pag)}`, `<button class="icon-btn sm" data-act="editfix" data-id="${f.fid}" aria-label="Editar ${J.esc(f.desc)}">${J.svg('edit', 16)}</button>`)).join('')}</ul>` : J.vazioBox('Nenhum gasto fixo ativo neste mês.'), '<button class="link" data-act="tab" data-tab="despesas">Ver em Despesas</button>')}`;
+      ${J.secao('Fixos cadastrados', r.fixas.length ? `<ul class="bills">${r.fixas.map((f) => linha(f, `${(J.CAT[f.cat] || J.CAT.outros).nome} · todo dia ${+f.data.slice(8, 10)} · ${J.esc(f.pag)}`, J.icBtn('edit', `Editar ${f.desc}`, 'editar', `data-ch="f${f.fid}:${J.MES_ATUAL}"`))).join('')}</ul>` : J.vazioBox('Nenhum gasto fixo ativo neste mês.'), J.btn('Nova recorrente', 'novo', { cls: 'sm', ic: 'plus', attrs: 'data-tipo="recorrente"' }))}`;
   };
 
-  /* Lançamento rápido: frase escrita ou falada, com a mesma confirmação do Assistente, e atalhos para o formulário */
-  J.painelRapido = () => {
-    const u = J.ui, tipos = [['despesa', 'Despesa', 'up'], ['receita', 'Receita', 'down'], ['parcelado', 'Parcelado', 'layers']];
-    const corpo = u.pendente ? J.cartaoPendente() : `<form class="ask" data-form="rapido" autocomplete="off"><input name="q" placeholder="${u.ouvindo ? 'Ouvindo… pode falar' : 'Ex.: gastei 45 no mercado'}" aria-label="Escreva o lançamento"><button type="button" class="mic${u.ouvindo ? ' on' : ''}" data-act="voz" aria-pressed="${!!u.ouvindo}" aria-label="${u.ouvindo ? 'Parar de ouvir' : 'Falar o lançamento'}">${J.svg('mic', 20, 2)}</button><button type="submit" aria-label="Enviar">${J.svg('send', 18, 2.2)}</button></form>
-      ${u.ouvindo ? '<p class="voz-status" role="status" aria-live="polite">Ligando o microfone…</p>' : `<p class="muted sm">${u.vozErro ? `<b class="voz-erro">${J.esc(u.vozErro)}</b>` : J.vozDitado ? 'Toque no microfone daqui e depois no microfone do teclado para ditar. Você confere antes de salvar.' : 'Escreva ou fale do seu jeito. Você confere antes de salvar.'}</p>`}
-      <span class="lbl">Ou preencha o formulário</span><div class="rap-g">${tipos.map((t) => `<button data-act="novo" data-tipo="${t[0]}"><span class="kpi-ic ${t[0] === 'receita' ? 'pos' : t[0] === 'despesa' ? 'neg' : 'gold'}">${J.svg(t[2], 18)}</span>${t[1]}</button>`).join('')}</div>`;
-    return `<div class="scrim show" data-act="fechar"></div><div class="modal rapido" role="dialog" aria-modal="true" aria-labelledby="m-t"><header><h2 id="m-t">Lançamento rápido</h2><button class="icon-btn sm" data-act="fechar" aria-label="Fechar">${J.svg('x', 18)}</button></header>${corpo}</div>`;
-  };
+  const achar = (b) => J.detectarRecorrentes().find((r) => r.chave === b.getAttribute('data-chave'));
+  Object.assign(J.acoes, {
+    recfixo: (b) => { const r = achar(b); if (!r) return true; const snap = J.foto(), f = J.tornarFixo(r); J.registrar('criou', 'fixas', f); J.mudou(`${r.desc} entra sozinho a partir de ${J.nomeMes(f.inicio).toLowerCase()}.`, snap); return false; },
+    recignora: (b) => { const snap = J.foto(), c = J.dados.config; c.recIgnorar = (c.recIgnorar || []).concat(b.getAttribute('data-chave')); J.mudou('Não vou mais sugerir essa cobrança.', snap); return false; },
+    recreset: () => { J.dados.config.recIgnorar = []; J.salvar(); }
+  });
 })(window.J);

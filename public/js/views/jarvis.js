@@ -1,24 +1,12 @@
-/* Jarvis Finanças · Assistente Jarvis (regras locais sobre os seus lançamentos) e Configurações */
+/* Jarvis Finance · Assistente: conversa com a IA quando ela está ligada e, sem ela, regras locais sobre os seus lançamentos */
 'use strict';
 (function (J) {
-  J.views = J.views || {};
+  const u = J.ui;
 
-  const CHAVES = [
-    ['alimentacao', /mercado|supermerc|ifood|delivery|restaurante|lanche|padaria|almo[cç]o|jantar|comida|a[cç]ougue|feira|caf[eé]|pizza|p[aã]o|p[aã]es|a[cç]a[ií]|sorvete|hamb[uú]rguer|sushi|marmita|salgado|pastel|churrasco|carne|fruta|verdura|hortifr|sacol[aã]o|refei[cç][aã]o|bebida|refrigerante|doce|bolo/],
-    ['transporte', /uber|\b99\b|gasolina|combust|etanol|[aá]lcool|diesel|posto|[oô]nibus|metr[oô]|trem|t[aá]xi|passagem|bilhete|estacionamento|ped[aá]gio|carro|moto|oficina|pneu|ipva|licenciamento/],
-    ['saude', /farm[aá]cia|drogaria|rem[eé]dio|m[eé]dico|consulta|dentista|exame|academia|hospital|plano de sa|psic[oó]log|terapia|vacina|[oó]tica|[oó]culos/],
-    ['lazer', /cinema|\bbar\b|show|viagem|passeio|jogo|festa|ingresso|cerveja|balada/],
-    ['educacao', /curso|livro|escola|faculdade|mensalidade|material/],
-    ['assinaturas', /netflix|spotify|assinatura|streaming|prime|disney|youtube|icloud/],
-    ['moradia', /aluguel|\bluz\b|energia|[aá]gua|\bg[aá]s\b|internet|condom[ií]nio|iptu|casa/]
-  ];
-  J.adivinhaCat = (t) => { t = t.toLowerCase(); for (let i = 0; i < CHAVES.length; i++) if (CHAVES[i][1].test(t)) return CHAVES[i][0]; return 'outros'; };
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
   J.responder = (q) => {
     const t = q.toLowerCase().trim(), m = J.ui.mes, k = J.doMes(m), ant = J.doMes(J.addMeses(m, -1)), mes = J.mesNome(m).toLowerCase();
-    const it = J.interpretar(q);
-    if (it) return J.lancar(it);
     if (/^\s*(jarvis\s*)?(adicion|lan[cç]|registr|anot|inclu)/.test(t) || /(gastei|paguei|comprei|recebi|ganhei)\s/.test(t) && !/quanto/.test(t)) return 'Não entendi o valor. Tente assim: "adicionar gasto, 30 reais delivery alimentação" ou "recebi 500 de freela".';
     if (!k.temDados && !/ajuda|o que voc/.test(t)) return `Ainda não há lançamentos em ${mes}. Comece pelo botão + ou me diga, por exemplo, "recebi 3000 de salário".`;
     const an = J.responderAnalista && J.responderAnalista(t); if (an) return an;
@@ -68,58 +56,74 @@
     return 'Posso lançar gastos e receitas e responder sobre os seus lançamentos. Experimente (digitando ou pelo microfone):\n• "adicionar gasto, 30 reais delivery alimentação"\n• "adicionar receita 10,00"\n• "gastei 45 no mercado"\n• "recebi 500 de freela"\n• "quanto sobrou?"\n• "compare com o mês passado"\n• "o que falta pagar?"\n• "posso gastar 300?"\n• "quanto posso gastar por dia?"\n• "raio-x do mês"';
   };
 
-  J.conversar = (q) => {
-    q = String(q || '').trim(); if (!q) return;
-    /* lançamento (digitado, ditado pelo teclado ou falado) sempre passa pelo cartão de confirmação */
-    const it = J.interpretar(q);
-    if (it) { J.ui.chat.push({ me: true, txt: q }); J.ui.pendente = Object.assign(it, { fala: q }); }
-    else J.ui.chat.push({ me: true, txt: q }, { me: false, txt: J.responder(q) });
-    if (J.ui.chat.length > 40) J.ui.chat = J.ui.chat.slice(-40);
+  /* Nas regras locais, a resposta também leva o bloco com os números e o caminho para os lançamentos */
+  const blocosLocais = (t) => {
+    const m = u.mes, F = J.ferramentas, f = (n, x) => { const o = F[n](x || {}); return o.bloco ? [o.bloco] : []; }; t = J.semAcento(t);
+    if (/saude|nota/.test(t)) return f('saude_financeira', { mes: m }); if (/futuro|projec|previs|proximos meses|vai sobrar|negativ/.test(t)) return f('futuro', { dias: 90 });
+    if (/radar|duplicad|repetid|estranh|anomal|fora do padrao/.test(t)) return f('radar'); if (/compar|mes passado|anterior|subiu|aumentou|caiu/.test(t)) return f('comparar_meses', { mes: m });
+    if (/divida|juros/.test(t)) return f('dividas'); if (/fatura|cartao/.test(t)) return f('cartoes', { mes: m }); if (/assinatura|recorrent|fixos/.test(t)) return f('recorrentes'); if (/parcel/.test(t)) return f('parcelamentos'); if (/meta/.test(t)) return f('metas');
+    if (/relatorio/.test(t)) return f('gerar_relatorio', { tipo: 'categoria', de: m + '-01', ate: J.dataNoMes(m, 31) }); if (/vence|vencimento|falta pagar|pendente|boleto/.test(t)) return f('vencimentos', { dias: 30 }); if (/orcamento|limite|por dia|posso gastar/.test(t)) return f('orcamento', { mes: m });
+    if (/onde|categoria|mais gast|gastei mais/.test(t)) return f('gastos_por', { dimensao: 'categoria', de: m + '-01', ate: J.dataNoMes(m, 31) }); if (/sobr|saldo|resumo|raio/.test(t)) return f('resumo_periodo', { mes: m });
+    const c = J.CATS.find((x) => x.id !== 'outros' && t.indexOf(J.semAcento(x.nome)) >= 0); return c ? f('buscar_lancamentos', { categoria: c.id, de: m + '-01', ate: J.dataNoMes(m, 31) }) : [];
+  };
+  const local = (q) => {
+    const t = J.semAcento(q);
+    if (/saude|minha nota/.test(t)) { const s = J.saude(u.mes); return s.ok ? `Sua nota é ${s.nota} de 100 (${s.faixa.toLowerCase()}).${s.pesam[0] ? ` O que mais pesa é ${s.pesam[0].nome.toLowerCase()}: ${s.pesam[0].valor}.` : ''}` : 'Ainda não há dados suficientes para a nota. Lance sua renda e suas contas.'; }
+    if (/futuro|projec|previs|proximos meses|negativ/.test(t)) { const f = J.futuro(90), e = f.cenarios[1]; return `No cenário esperado, em ${J.dia(f.fim)} o saldo seria ${J.fmt(e.final)} (estimativa).${e.negativo ? ` Atenção: ficaria negativo em ${J.dia(e.negativo.data)}.` : ''}`; }
+    if (/radar|duplicad|repetid|estranh|anomal|fora do padrao/.test(t)) { const n = J.radar().length; return n ? `Encontrei ${J.plural(n, 'ponto', 'pontos')} para você conferir. Não mudei nada.` : 'Nada fora do normal nos seus lançamentos.'; }
+    if (/relatorio/.test(t)) return 'Aqui está. Dá para abrir, filtrar e exportar.';
+    return J.responder(q);
   };
 
+  const empurra = (m) => { u.chat.push(m); if (u.chat.length > 60) u.chat = u.chat.slice(-60); };
+  J.conversar = async (q, voz) => {
+    q = String(q || '').trim().slice(0, 1000); if (!q || J.ia.ocupada) return;
+    u.pendente = null;
+    /* lançamento (digitado, ditado ou falado) sempre passa pelo cartão de confirmação */
+    const it = J.interpretar(q); empurra({ me: true, txt: q, voz: !!voz });
+    if (it) { u.pendente = Object.assign(it, { fala: q }); return; }
+    if (!J.ia.ligada()) { empurra({ me: false, txt: local(q), blocos: blocosLocais(q) }); return; }
+    J.ia.ocupada = true; J.render();
+    try { const r = await J.ia.perguntar(q); if (!r) return; empurra({ me: false, txt: r.txt, blocos: r.blocos, ia: true }); }
+    catch (e) { empurra({ me: false, txt: `${e.motivo ? e.message : 'Não consegui falar com a IA agora.'} Respondi com as regras do app:\n${local(q)}`, blocos: blocosLocais(q) }); }
+    finally { J.ia.ocupada = false; }
+  };
+  /* só negrito e quebras de linha; o resto do texto entra escapado */
+  const formatar = (t) => J.esc(t).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/^#{1,4} (.+)$/gm, '<b>$1</b>').replace(/^[-*] /gm, '• ').replace(/\n/g, '<br>');
+
+  const ESTADO = {
+    ligada: ['ok', 'IA ligada', ''], verificando: ['neutro', 'Verificando a IA', ''], 'sem-internet': ['neutro', 'Sem internet', 'Sem conexão, respondo com as regras do próprio app.'],
+    'sem-login': ['neutro', 'Modo básico', 'Respondo com regras do próprio app. Para conversar com a IA, entre na sua conta em Configurações.'],
+    'sem-servidor': ['neutro', 'Modo básico', 'A IA ainda não foi ativada no servidor. Enquanto isso, respondo com regras do próprio app, sem perder nenhum cálculo.'],
+    'nao-autorizada': ['neutro', 'Modo básico', 'Sua conta não está na lista liberada para a IA. Respondo com as regras do próprio app.'],
+    'sem-permissao': ['aviso', 'Falta sua permissão', '']
+  };
+  J.ia.estadoTexto = () => ESTADO[J.ia.estado()];
   J.views.jarvis = () => {
-    const m = J.ui.mes, ins = J.insights(m), al = J.alertas(m);
-    const msgs = (J.ui.chat.length ? J.ui.chat : [{ me: false, txt: `Olá${J.dados.config.nome ? ', ' + J.dados.config.nome.split(' ')[0] : ''}! Eu leio só os seus lançamentos: não invento números, e o que for estimativa eu aviso. Pergunte algo ou me conte um gasto.` }])
-      .map((c) => `<div class="bub${c.me ? ' me' : ''}">${c.voz ? `<span class="bub-voz" title="Falado">${J.svg('mic', 14, 2)}</span>` : ''}${J.esc(c.txt).replace(/\n/g, '<br>')}</div>`).join('') + (J.ui.modal && J.ui.modal.rapido ? '' : J.cartaoPendente());
-    const sugs = ['Quanto posso gastar por dia?', 'Raio-X do mês', 'Quanto sobrou?', 'Compare com o mês passado', 'O que falta pagar?', 'Onde gastei mais?', 'Posso gastar 300?', 'Minhas dívidas'];
+    J.ia.verificar(); const m = u.mes, al = J.alertas(m), est = J.ia.estado(), e = ESTADO[est];
+    const base = u.chat.length ? u.chat : [{ me: false, txt: `Olá${J.dados.config.nome ? ', ' + J.dados.config.nome.split(' ')[0] : ''}! Eu leio só os seus lançamentos: não invento números, e o que for estimativa eu aviso. Pergunte algo ou me conte um gasto.` }];
+    const msgs = base.map((c, i) => `<div class="bub${c.me ? ' me' : ''}">${c.voz ? `<span class="bub-voz" title="Falado">${J.svg('mic', 14, 2)}</span>` : ''}${c.me ? J.esc(c.txt) : formatar(c.txt)}${(c.blocos || []).map((b, j) => J.desenharBloco(b, `${i}.${j}`)).join('')}${c.chave && J.itemDe(c.chave) ? `<button type="button" class="link" data-act="detalhe" data-ch="${c.chave}">Abrir lançamento</button>` : ''}</div>`).join('') + (J.ia.ocupada ? '<div class="bub pensando" role="status"><span class="sr">O Jarvis está pensando</span><i></i><i></i><i></i></div>' : '') + (u.modal && u.modal.nome === 'mais' ? '' : J.cartaoPendente());
+    const sugs = ['Onde gastei mais?', 'Quanto posso gastar por dia?', 'O que vence nos próximos dias?', 'Compare com o mês passado', 'Como fica meu saldo nos próximos meses?', 'Tem algo estranho nos gastos?', 'Como está minha saúde financeira?', 'Raio-X do mês'];
+    const perm = est === 'sem-permissao' ? `<div class="fx-alert info">${J.svg('spark', 20)}<div><b>Usar a IA nas suas conversas?</b><p>Suas perguntas e só os resultados necessários para respondê-las (valores, datas e nomes de lançamentos) são enviados à Anthropic, empresa da IA Claude, que pode guardá-los por até 30 dias. A IA não altera nada sem você confirmar.</p><div class="w-steps">${J.btn('Permitir', 'iasim', { cls: 'sm' })}${J.btn('Agora não', 'ianaoagora', { cls: 'sm ghost' })}</div></div></div>` : '';
     return `<div class="grid g2 g-side jv">
-      <section class="card chat"><header class="card-h"><h2><span class="ai-dot"></span>Converse com o Jarvis</h2><span class="muted sm">${J.nomeMes(m)}</span></header>
+      <section class="card chat"><header class="card-h"><h2><span class="ai-dot"></span>Assistente</h2><span class="acts">${J.pill(e[1], e[0])}${u.chat.length ? J.icBtn('trash', 'Começar nova conversa', 'chatlimpar') : ''}</span></header>${u.iaDepois ? '' : perm}${e[2] ? `<p class="muted sm">${e[2]}</p>` : ''}
         <div class="msgs" id="msgs" aria-live="polite">${msgs}</div>
-        <div class="sugs">${sugs.map((s) => `<button data-act="ask" data-q="${J.esc(s)}">${J.esc(s)}</button>`).join('')}</div>
-        <form class="ask" data-form="chat" autocomplete="off"><input name="q" placeholder="${J.ui.ouvindo ? 'Ouvindo… pode falar' : 'Ex.: gastei 45 no mercado'}" aria-label="Mensagem para o Jarvis"><button type="button" class="mic${J.ui.ouvindo ? ' on' : ''}${J.vozSuportada ? '' : ' off'}" data-act="voz" aria-pressed="${!!J.ui.ouvindo}" aria-label="${J.ui.ouvindo ? 'Parar de ouvir' : 'Falar com o Jarvis'}" title="${J.vozSuportada ? (J.ui.ouvindo ? 'Parar de ouvir' : 'Falar com o Jarvis') : 'Este navegador não tem reconhecimento de voz'}">${J.svg('mic', 20, 2)}</button><button type="submit" aria-label="Enviar">${J.svg('send', 18, 2.2)}</button></form>
-        ${J.ui.ouvindo ? `<p class="voz-status" role="status" aria-live="polite">Ligando o microfone…</p>` : ''}
-        <p class="voz-dica muted sm">${J.svg('mic', 13, 2)}<span>${J.ui.vozErro ? `<b class="voz-erro">${J.esc(J.ui.vozErro)}</b>`
-          : !J.vozSuportada ? 'Comando de voz indisponível neste navegador. Abra o Jarvis no Chrome, no Edge ou no Safari, ou use o microfone do próprio teclado para ditar no campo de texto.'
-          : J.vozDitado ? 'No atalho da tela inicial do iPhone o Safari não libera o reconhecimento de voz. Toque no microfone daqui, depois no microfone do teclado, fale, por exemplo: <i>"Jarvis, adicionar gasto, 30 reais delivery alimentação"</i>, e envie. Eu mostro o que entendi antes de salvar.'
-          : J.vozEmbutido ? `Parece que o Jarvis foi aberto dentro de outro app. Para o microfone funcionar, abra o link direto no ${J.vozIOS ? 'Safari' : 'Chrome'}.`
-          : 'Toque no microfone uma vez (sem segurar), fale, por exemplo: <i>"Jarvis, adicionar gasto, 30 reais delivery alimentação"</i>, e toque de novo ou faça uma pausa. Antes de salvar eu mostro o que entendi.'}</span></p></section>
-      <div class="stack">
-        ${J.secao('Leitura do mês', ins.length ? `<ul class="ins">${ins.map((i) => `<li><span class="ins-ic">${J.svg(i.ic, 16)}</span><div><b>${J.esc(i.t)}</b><p>${J.esc(i.d)}</p></div></li>`).join('')}</ul>` : J.vazioBox('Lance movimentações para o Jarvis analisar.'))}
-        ${J.secao('Alertas', al.length ? al.map((a) => `<button class="notif-i ${a.tipo}" data-act="tab" data-tab="${a.ir}"><span class="ni-ic">${J.svg(a.ic, 16)}</span><span><b>${J.esc(a.t)}</b><small>${J.esc(a.d)}</small></span></button>`).join('') : '<p class="muted pad-s">Nada pedindo atenção agora.</p>')}
-      </div></div>
-      ${J.secao(`Raio-X do analista · ${J.nomeMes(m)}`, J.raioX(m))}`;
+        <div class="sugs">${sugs.map((s) => `<button type="button" data-act="ask" data-q="${J.esc(s)}">${J.esc(s)}</button>`).join('')}</div>
+        <form class="ask" data-form="chat" autocomplete="off"><input name="q" maxlength="1000" placeholder="${u.ouvindo ? 'Ouvindo… pode falar' : 'Pergunte ou conte um gasto'}" aria-label="Mensagem para o Jarvis"><button type="button" class="mic${u.ouvindo ? ' on' : ''}${J.vozSuportada ? '' : ' off'}" data-act="voz" aria-pressed="${!!u.ouvindo}" aria-label="${u.ouvindo ? 'Parar de ouvir' : 'Falar com o Jarvis'}">${J.svg('mic', 20, 2)}</button><button type="submit" aria-label="Enviar"${J.ia.ocupada ? ' disabled' : ''}>${J.svg('send', 18, 2.2)}</button></form>
+        ${u.ouvindo ? '<p class="voz-status" role="status" aria-live="polite">Ligando o microfone…</p>' : ''}
+        <p class="voz-dica muted sm">${J.svg('mic', 13, 2)}<span>${u.vozErro ? `<b class="voz-erro">${J.esc(u.vozErro)}</b>`
+          : !J.vozSuportada ? 'Comando de voz indisponível neste navegador. Use o microfone do próprio teclado para ditar.'
+          : J.vozDitado ? 'No atalho da tela inicial do iPhone, toque no microfone daqui, depois no microfone do teclado, fale e envie. Você confere antes de salvar.'
+          : J.vozEmbutido ? `Parece que o Jarvis foi aberto dentro de outro app. Para o microfone funcionar, abra o link no ${J.vozIOS ? 'Safari' : 'Chrome'}.`
+          : 'Toque no microfone, fale "gastei 85 reais no supermercado pelo Pix" e faça uma pausa. Você confere antes de salvar.'}</span></p></section>
+      <div class="stack">${J.secao('Alertas', al.length ? al.slice(0, 6).map((a) => `<button type="button" class="notif-i ${a.tipo}" data-act="tab" data-tab="${a.ir}"><span class="ni-ic">${J.svg(a.ic, 16)}</span><span><b>${J.esc(a.t)}</b><small>${J.esc(a.d)}</small></span></button>`).join('') : '<p class="muted pad-s">Nada pedindo atenção agora.</p>')}</div></div>
+      ${J.secao(`Raio-X · ${J.nomeMes(m)}`, J.raioX(m))}`;
   };
-
-  /* ---- Configurações ---- */
-  J.views.config = () => {
-    const c = J.dados.config, D = J.dados;
-    const n = D.receitas.length + D.despesas.length + D.fixas.length + D.parcelas.length + D.atrasadas.length;
-    let copia = false; try { copia = !!localStorage.getItem('jarvis-financas-copia-antes-v4'); } catch (e) { /* ignora */ }
-    return `<div class="grid g2">
-      ${J.secao('Perfil', `<form class="form" data-form="perfil" autocomplete="off">${J.campo('Como devo te chamar?', `<input name="nome" value="${J.esc(c.nome)}" placeholder="Seu nome">`, 'full')}<div class="m-act"><button class="btn" type="submit">Salvar</button></div></form>`)}
-      ${J.secao('Aparência', `<div class="seg" role="group" aria-label="Tema">${[['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']].map((o) => `<button class="${c.tema === o[0] ? 'on' : ''}" data-act="tema" data-v="${o[0]}" aria-pressed="${c.tema === o[0]}">${o[1]}</button>`).join('')}</div><p class="muted sm">No automático, o Jarvis acompanha o modo claro ou escuro do seu aparelho.</p>
-        <label class="tgl"><input type="checkbox" data-act="ocultar" ${c.ocultar ? 'checked' : ''}><span>Ocultar valores na tela (modo discreto)</span></label>`)}
-    </div>
-    <div class="grid g2">
-      ${J.secao('Conta e nuvem', J.nuvem.painel())}
-      ${J.secao('Notificações no celular', J.notif.painel())}
-    </div>
-    <div class="grid g2">
-      ${J.secao('Seus dados', `<p class="muted">${J.nuvem.logado() ? 'Tudo fica salvo neste aparelho e na sua conta na nuvem' : 'Tudo fica salvo só neste navegador'} (${n} lançamentos, ${D.contas.length} contas, ${D.cartoes.length} cartões, ${D.metas.length} metas). Exporte um backup de vez em quando e importe em outro aparelho para continuar de onde parou.${D.config.ultimoBackup ? ` Último backup: ${J.dia(D.config.ultimoBackup)}.` : ' Nenhum backup exportado ainda.'}</p>
-        <div class="w-steps"><button class="btn" data-act="backup">${J.svg('download', 18)} Exportar backup</button><button class="btn ghost" data-act="importar">${J.svg('upload', 18)} Importar backup</button></div>
-        <h3 class="sub">Exportar para ler ou enviar</h3><div class="w-steps"><button class="btn ghost" data-act="xlsx">${J.svg('chart', 18)} Planilha de ${J.ui.mes.slice(0, 4)} (Excel)</button><button class="btn ghost" data-act="pdf">${J.svg('file', 18)} PDF de ${J.mesNome(J.ui.mes).toLowerCase()}</button><button class="btn ghost" data-act="csv">${J.svg('list', 18)} CSV</button></div>
-        <input type="file" id="arquivo" accept=".json,application/json" hidden>`)}
-      ${J.secao('Zona de cuidado', `<p class="muted">Apagar tudo remove os lançamentos deste navegador. Exporte um backup antes.</p><div class="w-steps"><button class="btn danger" data-act="zerar">${J.svg('trash', 18)} Apagar todos os dados</button>${copia ? `<button class="btn ghost" data-act="restaurar">Voltar à cópia anterior à versão 4</button>` : ''}</div>`)}
-    </div>`;
-  };
+  const perguntar = (q) => { u.vozErro = ''; return J.conversar(q); };
+  J.acoes.ask = (b) => { const p = perguntar(b.getAttribute('data-q')); if (u.tab !== 'jarvis') J.ir('jarvis'); return p; };
+  J.envios.chat = (g) => perguntar(g('q'));
+  J.envios.ask = (g) => { if (!g('q')) return false; const p = perguntar(g('q')); J.ir('jarvis'); return p; };
+  J.envios.rapido = (g) => { if (!g('q')) return false; const p = perguntar(g('q')); if (!u.pendente) { u.modal = null; J.ir('jarvis'); } return p; };
+  J.acoes.chatlimpar = () => { u.chat = []; u.pendente = null; J.ia.limpar(); };
+  J.acoes.iasim = () => { J.dados.config.ia.permitido = true; J.salvar(); }; J.acoes.ianaoagora = () => { u.iaDepois = true; };
 })(window.J);

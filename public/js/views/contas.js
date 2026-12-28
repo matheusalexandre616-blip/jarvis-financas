@@ -47,14 +47,19 @@
       ${J.campo('Dia do vencimento', '<input name="vencimento" type="number" min="1" max="31" value="10">')}
       <div class="m-act"><button class="btn" type="submit">${J.svg('plus', 16, 2.2)} Adicionar cartão</button></div></form>`;
     const cards = D.cartoes.map((c) => {
-      const f = J.fatura(c, m), n = J.diasAte(f.venc);
+      const f = J.fatura(c, m), n = J.diasAte(f.venc), lo = J.limiteOcupado(c);
       return `<section class="card cc"><div class="cc-face"><div><span class="lbl">Fatura de ${J.mesNome(m).toLowerCase()}</span><b class="num">${J.fmt(f.total)}</b></div><span class="cc-n">${J.svg('card', 22)} ${J.esc(c.nome)}</span></div>
         <div class="cc-info"><span>Vence ${J.dia(f.venc)}${!f.paga && f.total && n >= 0 ? ` · em ${n}d` : ''}</span><span>Fecha dia ${c.fechamento}</span>${c.limite ? `<span>Limite ${J.fmt(c.limite)}</span>` : ''}${f.itens.length ? (f.paga ? J.pill('Paga', 'ok') : n < 0 ? J.pill('Vencida', 'erro') : J.pill('Em aberto', 'aviso')) : ''}</div>
-        ${c.limite ? `${J.progresso(f.uso, f.uso > 0.8 ? 'var(--neg)' : 'var(--gold)')}<small class="muted">${J.pct(f.uso * 100)} do limite usado neste mês · ${J.fmt(Math.max(0, c.limite - f.total))} livres</small>` : ''}
+        ${c.limite ? `${J.progresso(f.uso, f.uso > 0.8 ? 'var(--neg)' : 'var(--gold)')}<small class="muted">${J.pct(f.uso * 100)} do limite usado neste mês · ${J.fmt(Math.max(0, c.limite - f.total))} livres</small>${lo.futuras ? `<small class="muted">Com as parcelas que ainda vão vencer, o limite tomado hoje é de cerca de ${J.fmt(lo.total)} (${J.pct(lo.total / c.limite * 100)}).</small>` : ''}` : ''}
         ${f.itens.length ? `<ul class="bills">${f.itens.map((d) => `<li>${J.btnPago(d)}<div><b>${J.esc(d.desc)}</b><small>${d.parcela ? `Parcela ${d.i}/${d.n}` : d.fixa ? 'Fixa' : J.dia(d.data)} · ${(J.CAT[d.cat] || J.CAT.outros).nome}</small></div><b class="num">${J.fmt(d.valor)}</b></li>`).join('')}</ul>` : `<p class="muted sm">Nada lançado neste cartão em ${J.mesNome(m).toLowerCase()}. Para entrar na fatura, escolha "${J.esc(c.nome)}" como conta ao lançar.</p>`}
         <div class="m-act">${f.itens.length && !f.paga ? `<button class="btn sm" data-act="pagarfat" data-id="${c.id}">${J.svg('check', 16, 2.2)} Marcar fatura como paga</button>` : ''}${del('cartoes', c.id, c.nome)}</div></section>`;
     }).join('');
+    /* faturas previstas: este mês e os próximos 5 */
+    const fp = J.faturasPrevistas(m, 6);
+    while (fp.meses.length > 1 && !fp.totais[fp.meses.length - 1]) { fp.meses.pop(); fp.totais.pop(); }
+    const previstas = fp.linhas.length && fp.totais.some((v) => v > 0) ? J.secao('Faturas previstas <em class="est">estimativa</em>', `<div class="tbl"><table class="t-prev"><thead><tr><th>Mês</th>${fp.linhas.map((l) => `<th class="r">${J.esc(l.nome)}</th>`).join('')}${fp.linhas.length > 1 ? '<th class="r">Total</th>' : ''}</tr></thead><tbody>${fp.meses.map((x, i) => `<tr${i === 0 ? ' class="cur"' : ''}><td>${J.nomeMes(x)}</td>${fp.linhas.map((l) => `<td class="r num">${J.fmt(l.valores[i])}</td>`).join('')}${fp.linhas.length > 1 ? `<td class="r num"><b>${J.fmt(fp.totais[i])}</b></td>` : ''}</tr>`).join('')}</tbody></table></div><p class="muted sm">Soma do que já está lançado em cada mês: parcelas, gastos fixos no cartão e compras. Novas compras aumentam a fatura.</p>`, '<button class="link" data-act="tab" data-tab="parcelamentos">Parcelamentos</button>') : '';
     return `${D.cartoes.length ? `<div class="grid g2">${cards}</div>` : J.secao('Seus cartões', J.vazioBox('Nenhum cartão cadastrado ainda. Cadastre abaixo e use o nome dele como conta ao lançar compras e parcelas.'))}
+      ${previstas}
       ${J.secao('Cadastrar cartão', form)}`;
   };
 
@@ -73,11 +78,15 @@
       <td data-l="Andamento"><div class="prog-l">${J.progresso(l.status === 'quitada' ? 1 : l.status === 'futura' ? 0 : (l.i - 1) / l.p.n, 'var(--gold)')}<span>${l.status === 'futura' ? 'começa ' + J.curtoMes(l.p.inicio).toLowerCase() : l.status === 'quitada' ? 'quitada' : `${l.i}/${l.p.n}`}</span></div></td>
       <td data-l="Falta pagar" class="r num">${J.fmt(l.rest)}</td><td data-l="Termina">${J.nomeMes(l.fim)}</td>
       <td class="r acts">${del('parcelas', l.p.id, l.p.desc)}</td></tr>`).join('')}</tbody></table></div>` : J.vazioBox('Nenhuma compra parcelada.');
+    const cs = J.compromissos(m, 7), fins = [].concat(...cs.map((c) => c.terminam.map((p) => ({ p, m: c.m })))).slice(0, 4), pico = cs.slice().sort((a, b) => b.fr - a.fr)[0];
+    const comp = cs.some((c) => c.total > 0) ? J.secao('Comprometido mês a mês', J.colunasCompromisso(cs) + `<ul class="bills">${cs.filter((c) => c.total > 0).map((c) => `<li><div><b>${J.nomeMes(c.m)}</b><small>${c.renda ? `${J.pct(c.fr * 100)} da renda prevista (${J.fmt(c.renda)})` : 'sem renda prevista lançada'}</small></div><b class="num">${J.fmt(c.total)}</b></li>`).join('')}</ul>` +
+      (fins.length ? `<p class="muted sm">Alívio à vista: ${fins.map((x) => `${J.esc(x.p.desc)} termina em ${J.nomeMes(x.m).toLowerCase()} (${J.fmt(x.p.valor)} a menos por mês)`).join('; ')}.</p>` : '') + (pico.fr > 0.3 ? `<p class="v-out sm">Em ${J.nomeMes(pico.m).toLowerCase()}, parcelas e cartão passam de 30% da renda prevista.</p>` : ''), '<em class="est">estimativa</em>') : '';
     return `<div class="grid g3">
         ${J.kpi('Parcelas neste mês', J.fmt(k.totParc), `${k.parc.length} parcelas em ${J.mesNome(m).toLowerCase()}`, 'layers', 'neg')}
         ${J.kpi('Falta pagar (inclui este mês)', J.fmt(J.r2(ativas.reduce((a, l) => a + l.rest, 0))), `${ativas.length} compras em aberto`, 'clock', 'gold')}
         ${J.kpi('Comprometido nos próximos meses', J.fmt(J.comprometimentoFuturo(m)), 'parcelas depois deste mês', 'calendar', '')}
       </div>
+      ${comp}
       ${J.secao('Compras parceladas', tabela, `<button class="btn sm" data-act="novo" data-tipo="parcelado">${J.svg('plus', 16, 2.2)} Nova compra parcelada</button>`)}`;
   };
 

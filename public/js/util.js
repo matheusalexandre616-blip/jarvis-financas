@@ -96,6 +96,8 @@ window.J = window.J || {};
     clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
     user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
     download: 'M12 4v11M7 10l5 5 5-5M4 20h16',
+    repeat: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
+    file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6',
     upload: 'M12 20V9M7 14l5-5 5 5M4 4h16'
   };
   J.svg = (nome, size, w) => `<svg width="${size || 20}" height="${size || 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w || 1.75}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${J.ICON[nome] || nome}"/></svg>`;

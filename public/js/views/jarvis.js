@@ -23,7 +23,7 @@
     if (!k.temDados && !/ajuda|o que voc/.test(t)) return `Ainda não há lançamentos em ${mes}. Comece pelo botão + ou me diga, por exemplo, "recebi 3000 de salário".`;
     const an = J.responderAnalista && J.responderAnalista(t); if (an) return an;
     if (/compar|m[eê]s passado|anterior|subiu|aumentou|caiu|diminuiu/.test(t)) {
-      if (!ant.temDados) return `Não há lançamentos em ${J.mesNome(ant.m).toLowerCase()} para comparar.`;
+      if (!ant.rec.length) return `${J.mesNome(ant.m)} não tem receitas lançadas, então não há base para comparar.`;
       const c = J.compararCategorias(k, ant).filter((x) => x.dif !== 0).slice(0, 4);
       return `${cap(mes)} x ${J.mesNome(ant.m).toLowerCase()}:\n• Recebido: ${J.fmt(k.totRec)} (antes ${J.fmt(ant.totRec)})\n• Despesas: ${J.fmt(k.totDesp)} (antes ${J.fmt(ant.totDesp)})\n• Saldo: ${J.fmt(k.saldo)} (antes ${J.fmt(ant.saldo)})` + (c.length ? '\nMaiores mudanças por categoria:\n' + c.map((x) => `• ${x.c.nome}: ${x.dif > 0 ? '+' : '−'}${J.fmt(Math.abs(x.dif))}`).join('\n') : '');
     }
@@ -48,8 +48,13 @@
       if (!J.dados.cartoes.length) return 'Nenhum cartão cadastrado. Cadastre em Cartões de crédito para eu acompanhar as faturas.';
       return `Faturas de ${mes}:\n` + J.dados.cartoes.map((c) => { const f = J.fatura(c, m); return `• ${c.nome}: ${J.fmt(f.total)}, vence ${J.dia(f.venc)}${f.paga ? ' (paga)' : ''}`; }).join('\n');
     }
+    if (/assinatura|recorrent|gastos? fixos?|todo m[eê]s/.test(t)) {
+      const r = J.recorrentes();
+      if (!r.total) return 'Nenhum gasto fixo cadastrado e nenhuma cobrança repetida encontrada.';
+      return `Seu total fixo por mês é ${J.fmt(r.total)}${r.assinaturas ? `, sendo ${J.fmt(r.assinaturas)} em assinaturas` : ''}.` + (r.detectadas.length ? `\nParecem fixos, mas ainda não estão cadastrados:\n${r.detectadas.map((x) => `• ${x.desc}: ${J.fmt(x.valor)}`).join('\n')}\nConfirme em Assinaturas e recorrentes.` : '');
+    }
     if (/parcel/.test(t)) return k.parc.length ? `Em ${mes} são ${k.parc.length} parcelas, somando ${J.fmt(k.totParc)}. Depois deste mês ainda faltam ${J.fmt(J.comprometimentoFuturo(m))} em parcelas.` : `Nenhuma parcela em ${mes}.`;
-    if (/meta/.test(t)) return J.dados.metas.length ? 'Suas metas:\n' + J.dados.metas.map((g) => `• ${g.nome}: ${J.fmt(g.guardado)} de ${J.fmt(g.alvo)} (${J.pct(g.alvo ? g.guardado / g.alvo * 100 : 0)})`).join('\n') : 'Nenhuma meta criada. Crie uma em Metas financeiras.';
+    if (/meta/.test(t)) return J.dados.metas.length ? 'Suas metas:\n' + J.dados.metas.map((g) => `• ${g.nome}: ${J.fmt(g.guardado)} de ${J.fmt(g.alvo)} (${J.pct(g.alvo ? g.guardado / g.alvo * 100 : 0)})${J.planoMeta(g).porMes ? `, guardar ${J.fmt(J.planoMeta(g).porMes)} por mês` : ''}`).join('\n') : 'Nenhuma meta criada. Crie uma em Metas financeiras.';
     if (/fix|conta|vence|vencimento|pagar|boleto|pendente/.test(t)) {
       const pen = k.pend;
       if (!pen.length) return `Tudo pago em ${mes}: ${k.desp.length} despesas, somando ${J.fmt(k.totDesp)}.`;
@@ -75,7 +80,7 @@
   J.views.jarvis = () => {
     const m = J.ui.mes, ins = J.insights(m), al = J.alertas(m);
     const msgs = (J.ui.chat.length ? J.ui.chat : [{ me: false, txt: `Olá${J.dados.config.nome ? ', ' + J.dados.config.nome.split(' ')[0] : ''}! Eu leio só os seus lançamentos: não invento números, e o que for estimativa eu aviso. Pergunte algo ou me conte um gasto.` }])
-      .map((c) => `<div class="bub${c.me ? ' me' : ''}">${c.voz ? `<span class="bub-voz" title="Falado">${J.svg('mic', 14, 2)}</span>` : ''}${J.esc(c.txt).replace(/\n/g, '<br>')}</div>`).join('') + J.cartaoPendente();
+      .map((c) => `<div class="bub${c.me ? ' me' : ''}">${c.voz ? `<span class="bub-voz" title="Falado">${J.svg('mic', 14, 2)}</span>` : ''}${J.esc(c.txt).replace(/\n/g, '<br>')}</div>`).join('') + (J.ui.modal && J.ui.modal.rapido ? '' : J.cartaoPendente());
     const sugs = ['Quanto posso gastar por dia?', 'Raio-X do mês', 'Quanto sobrou?', 'Compare com o mês passado', 'O que falta pagar?', 'Onde gastei mais?', 'Posso gastar 300?', 'Minhas dívidas'];
     return `<div class="grid g2 g-side jv">
       <section class="card chat"><header class="card-h"><h2><span class="ai-dot"></span>Converse com o Jarvis</h2><span class="muted sm">${J.nomeMes(m)}</span></header>
@@ -102,7 +107,7 @@
     let copia = false; try { copia = !!localStorage.getItem('jarvis-financas-copia-antes-v4'); } catch (e) { /* ignora */ }
     return `<div class="grid g2">
       ${J.secao('Perfil', `<form class="form" data-form="perfil" autocomplete="off">${J.campo('Como devo te chamar?', `<input name="nome" value="${J.esc(c.nome)}" placeholder="Seu nome">`, 'full')}<div class="m-act"><button class="btn" type="submit">Salvar</button></div></form>`)}
-      ${J.secao('Aparência', `<div class="seg" role="group" aria-label="Tema"><button class="${c.tema !== 'claro' ? 'on' : ''}" data-act="tema" data-v="escuro" aria-pressed="${c.tema !== 'claro'}">Escuro</button><button class="${c.tema === 'claro' ? 'on' : ''}" data-act="tema" data-v="claro" aria-pressed="${c.tema === 'claro'}">Claro</button></div>
+      ${J.secao('Aparência', `<div class="seg" role="group" aria-label="Tema">${[['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']].map((o) => `<button class="${c.tema === o[0] ? 'on' : ''}" data-act="tema" data-v="${o[0]}" aria-pressed="${c.tema === o[0]}">${o[1]}</button>`).join('')}</div><p class="muted sm">No automático, o Jarvis acompanha o modo claro ou escuro do seu aparelho.</p>
         <label class="tgl"><input type="checkbox" data-act="ocultar" ${c.ocultar ? 'checked' : ''}><span>Ocultar valores na tela (modo discreto)</span></label>`)}
     </div>
     <div class="grid g2">
@@ -111,7 +116,8 @@
     </div>
     <div class="grid g2">
       ${J.secao('Seus dados', `<p class="muted">${J.nuvem.logado() ? 'Tudo fica salvo neste aparelho e na sua conta na nuvem' : 'Tudo fica salvo só neste navegador'} (${n} lançamentos, ${D.contas.length} contas, ${D.cartoes.length} cartões, ${D.metas.length} metas). Exporte um backup de vez em quando e importe em outro aparelho para continuar de onde parou.${D.config.ultimoBackup ? ` Último backup: ${J.dia(D.config.ultimoBackup)}.` : ' Nenhum backup exportado ainda.'}</p>
-        <div class="w-steps"><button class="btn" data-act="backup">${J.svg('download', 18)} Exportar backup</button><button class="btn ghost" data-act="importar">${J.svg('upload', 18)} Importar backup</button><button class="btn ghost" data-act="csv">${J.svg('chart', 18)} Planilha do ano (CSV)</button></div>
+        <div class="w-steps"><button class="btn" data-act="backup">${J.svg('download', 18)} Exportar backup</button><button class="btn ghost" data-act="importar">${J.svg('upload', 18)} Importar backup</button></div>
+        <h3 class="sub">Exportar para ler ou enviar</h3><div class="w-steps"><button class="btn ghost" data-act="xlsx">${J.svg('chart', 18)} Planilha de ${J.ui.mes.slice(0, 4)} (Excel)</button><button class="btn ghost" data-act="pdf">${J.svg('file', 18)} PDF de ${J.mesNome(J.ui.mes).toLowerCase()}</button><button class="btn ghost" data-act="csv">${J.svg('list', 18)} CSV</button></div>
         <input type="file" id="arquivo" accept=".json,application/json" hidden>`)}
       ${J.secao('Zona de cuidado', `<p class="muted">Apagar tudo remove os lançamentos deste navegador. Exporte um backup antes.</p><div class="w-steps"><button class="btn danger" data-act="zerar">${J.svg('trash', 18)} Apagar todos os dados</button>${copia ? `<button class="btn ghost" data-act="restaurar">Voltar à cópia anterior à versão 4</button>` : ''}</div>`)}
     </div>`;

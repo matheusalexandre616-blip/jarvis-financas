@@ -41,7 +41,7 @@
   };
 
   /* Linha: evolução do saldo acumulado */
-  J.linhaSaldo = (pontos) => {
+  J.linhaSaldo = (pontos, diario) => {
     if (pontos.length < 2) return J.vazioBox('Poucos meses com dados para mostrar a evolução.');
     const W = 560, H = 180, P = 18;
     const vals = pontos.map((p) => p.v), min = Math.min(0, ...vals), max = Math.max(1, ...vals);
@@ -49,9 +49,27 @@
     const d = pontos.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.v).toFixed(1)}`).join(' ');
     const area = `${d} L${x(pontos.length - 1).toFixed(1)} ${H - P} L${x(0).toFixed(1)} ${H - P} Z`;
     const zero = min < 0 ? `<line x1="${P}" x2="${W - P}" y1="${y(0)}" y2="${y(0)}" class="zero"/>` : '';
-    const dots = pontos.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="5" class="pt" ${tip(`${p.label}: ${J.fmt(p.v)}`)}/>`).join('');
+    /* dia a dia: sem bolinhas; cada dia tem uma faixa invisível que mostra o valor */
+    const faixa = (W - 2 * P) / (pontos.length - 1);
+    const dots = diario ? pontos.map((p, i) => `<rect class="hit" x="${(x(i) - faixa / 2).toFixed(1)}" y="0" width="${faixa.toFixed(1)}" height="${H}" ${tip(`${p.label}: ${J.fmt(p.v)}`)}/>`).join('') : pontos.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="5" class="pt" ${tip(`${p.label}: ${J.fmt(p.v)}`)}/>`).join('');
     return `<div class="line"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Evolução do saldo"><defs><linearGradient id="gArea" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#10B981" stop-opacity=".35"/><stop offset="1" stop-color="#10B981" stop-opacity="0"/></linearGradient></defs>${zero}<path d="${area}" fill="url(#gArea)"/><path d="${d}" class="ln" fill="none"/>${dots}</svg>
       <div class="xl">${pontos.map((p) => `<span>${p.curto}</span>`).join('')}</div></div>`;
+  };
+
+  /* Mapa de calor: gastos por dia do mês, em semanas. Tocar num dia abre a lista dele. */
+  J.calor = (g, sel) => {
+    const sem = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'], hoje = J.HOJE;
+    const cels = Array.from({ length: g.inicio }, () => '<span></span>').join('') + g.dias.map((d) => `<button class="cal-d n${d.nivel}${d.data === hoje ? ' hoje' : ''}${d.dia === sel ? ' sel' : ''}" data-act="caldia" data-d="${d.dia}" aria-pressed="${d.dia === sel}" aria-label="${J.dia(d.data)}: ${d.total ? J.fmt(d.total) : 'sem gastos'}" ${tip(`${J.dia(d.data)}: ${d.total ? J.fmt(d.total) : 'sem gastos'}`)}>${d.dia}</button>`).join('');
+    return `<div class="cal"><div class="cal-g cal-s" aria-hidden="true">${sem.map((s) => `<span>${s}</span>`).join('')}</div><div class="cal-g">${cels}</div>
+      <div class="cal-l"><span>Menos</span>${[0, 1, 2, 3, 4].map((n) => `<i class="cal-d n${n}"></i>`).join('')}<span>Mais</span></div></div>`;
+  };
+
+  /* Colunas empilhadas: parcelas + fixos no cartão, mês a mês */
+  J.colunasCompromisso = (lista) => {
+    const H = 150, max = Math.max(1, ...lista.map((c) => c.total)), px = (v) => (v > 0 ? Math.max(3, Math.round(v / max * H)) : 0);
+    return `<div class="bars emp" style="--H:${H}px">${lista.map((c) => `<div class="bcol" ${tip(`${J.nomeMes(c.m)} · parcelas ${J.fmt(c.parcelas)} · fixos no cartão ${J.fmt(c.fixCartao)} · total ${J.fmt(c.total)}`)}>
+        <div class="bpilha">${c.fixCartao ? `<i style="--h:${px(c.fixCartao)}px;background:#60A5FA"></i>` : ''}${c.parcelas ? `<i style="--h:${px(c.parcelas)}px;background:var(--gold)"></i>` : ''}</div><span class="bl${c.m === J.ui.mes ? ' on' : ''}">${J.curtoMes(c.m)}</span></div>`).join('')}</div>
+      <div class="chart-leg"><span><i style="background:var(--gold)"></i>Parcelas</span><span><i style="background:#60A5FA"></i>Fixos no cartão</span></div>`;
   };
 
   /* Barra de progresso */
